@@ -106,7 +106,6 @@ namespace MatchZy
             //                        However, it does not return the correct values when in scrim or manual mode.
             //       - "teamX.connected_clients" - This is not implemented. Feel free to help implement this. Currently it returns -1 to indicate that it is not implemented.
             //       - "teamX.ready" - This is not implemented. Feel free to help implement this. Currently it indicates if everyone (not just the team) is ready.
-            //       - "round_time" - This is not implemented, as it is not currently tracked by the plugin. Currently it returns Null.
 
             string PluginVersion = "0.15.0";
 
@@ -172,6 +171,8 @@ namespace MatchZy
             if (gamestate == Get5GameState.Live)
             {
                 get5Status.RoundNumber = GetRoundNumer();
+                // Milliseconds since freeze time ended, 0 during freeze time: the value the events send.
+                get5Status.RoundTime = LiveRoundTimeMs();
             }
 
             command.ReplyToCommand(JsonSerializer.Serialize(get5Status));
