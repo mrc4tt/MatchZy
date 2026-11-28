@@ -51,6 +51,16 @@ namespace MatchZy
             return maxMissing < 0 || Math.Abs(side1 - side2) <= maxMissing;
         }
 
+        // A side of a loaded match with fewer players than it needs that may start as it stands
+        // (the short start countdown): it has players, enough of them for .forceready, and all of
+        // them are ready (with matchzy_ready_per_team, that many of them).
+        public static bool ShortSideMayStart(int present, int ready, int required, int forceMinimum, int readyPerTeam)
+        {
+            if (present <= 0 || present >= required || present < forceMinimum)
+                return false;
+            return readyPerTeam > 0 ? ready >= readyPerTeam : ready >= present;
+        }
+
         // The match config's min_players_to_ready when it lets the side ready up with fewer than
         // `required` ready players, raised to the floor. 0 = not set, or not lower than required:
         // then every player the side needs has to be ready.

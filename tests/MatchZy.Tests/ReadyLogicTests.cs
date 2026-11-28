@@ -91,4 +91,16 @@ public class ReadyLogicTests
     [InlineData(3, 3, 2, 2)]
     public void PlayersPerTeamFromRosters(int roster1, int roster2, int modeDefault, int expected)
         => Assert.Equal(expected, ReadyLogic.PlayersPerTeamFromRosters(roster1, roster2, modeDefault));
+
+    [Theory]
+    [InlineData(4, 4, 5, 4, 0, true)]   // 4 of 5, all ready, one short is allowed
+    [InlineData(4, 3, 5, 4, 0, false)]  // one of the four has not typed .ready
+    [InlineData(3, 3, 5, 4, 0, false)]  // two short: .forceready would refuse too
+    [InlineData(5, 5, 5, 4, 0, false)]  // complete side: the normal ready check decides
+    [InlineData(0, 0, 5, 4, 0, false)]  // nobody on the side
+    [InlineData(4, 1, 5, 4, 1, true)]   // matchzy_ready_per_team 1: one ready player confirms
+    [InlineData(4, 0, 5, 4, 1, false)]
+    [InlineData(1, 1, 2, 1, 0, true)]   // wingman 1v2
+    public void ShortSideMayStart(int present, int ready, int required, int forceMinimum, int readyPerTeam, bool expected)
+        => Assert.Equal(expected, ReadyLogic.ShortSideMayStart(present, ready, required, forceMinimum, readyPerTeam));
 }
