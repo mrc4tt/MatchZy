@@ -4,11 +4,12 @@ Based on [MatchZy](https://github.com/shobhit-pathak/MatchZy) by Shobhit Pathak,
 
 # 1.0.31
 
-#### November 26, 2026
+#### November 28, 2026
 
 - Practice: saving a lineup (`.savenade`, `.save`) now also says how to delete it: `.delnade <name>`, or **Delete a lineup** in `.nades`. Nothing on screen told a player the delete command.
 - Practice: `.nades` has a **Delete a lineup** entry: it lists your own lineups on the map and deletes the one you pick after a yes/no. Lineups in the shared library are not listed (`.libremove`).
 - Practice: `.delsmoke`, `.deletesmoke`, `.dellineup`, `.deletelineup` and `.delnades` do the same as `.delnade`.
+- New `matchzy_ready_short_start_loaded` (default `false`): with `true`, 4v5 and 4v4 in a loaded match with listed players (a match config from a panel) start by themselves. When a team has fewer players on the server than its roster and everyone on T and CT has typed `.ready`, the chat counts down `matchzy_ready_short_start_delay` seconds (default 20) and the match starts as it stands. Without it the short team has to know and type `.forceready`, or an admin has to force the start; the countdown only covered pugs and matches without listed players. The same limits as `.forceready` apply (at most `matchzy_forceready_max_missing` players short, default 1), `.unready` or a joining player stops the countdown, and it does not run while a registered player is still loading in.
 - A mistyped chat command gets a reply naming the closest command: `.redy` answers "Did you mean .ready?". Only near misses of one command are answered (4 letters or more, one or two letters off), so other plugins' dot commands and normal chat get no reply. `matchzy_command_suggestions false` turns it off (default `true`).
 - Practice: the argument forms of the lineup, bot position, saved position, spawn, `.back`, `.delay` and `.throwindex` chat commands (`.delnade x`, `.ln x`, `.spawn 3`, ...) now answer "Practice mode is not active!" outside practice mode. They did nothing and said nothing. That reply also names `.prac` now.
 - Practice: "not found" replies for lineups, bot positions, strategies and the shared library now name the command that lists the names (`.listnades`, `.listbp`, `.liststrat`, `.liblist`).

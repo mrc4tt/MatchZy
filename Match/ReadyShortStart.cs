@@ -1,3 +1,4 @@
+using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Modules.Utils;
 
 namespace MatchZy
@@ -8,6 +9,9 @@ namespace MatchZy
     //   3v3, 4v4 or 4v5 never started without an admin.
     // - Match without listed players and without players_per_team (.matchsetup, "players": "any")
     //   with uneven sides (4v5): the ready check waits for the short side to fill up.
+    // - Match with listed players (matchzy_ready_short_start_loaded): a team has fewer players on
+    //   the server than its roster and all of them are ready. It could start with .forceready,
+    //   which teams do not know; the countdown does the same for them.
     // Nothing tells the server whether more players are on the way, so it must not start at once.
     // A countdown runs instead and the match then starts as it stands. .unready or a player
     // joining a side stops it.
@@ -24,11 +28,16 @@ namespace MatchZy
         private DateTime? shortStartAt;
         private int shortStartLastAnnounced = -1;
 
+        // Short sides of a loaded match the running countdown will force-ready when it ends.
+        // Refreshed by every ShortStartPossible call.
+        private readonly List<CsTeam> shortStartForceSides = new();
+
         // Everyone on both sides is ready and only the uneven sides keep the match from starting.
         private bool ShortStartPossible(out int ct, out int t)
         {
             ct = 0;
             t = 0;
+            shortStartForceSides.Clear();
             if (readyShortStartDelay.Value <= 0 || !readyEnabled.Value || IsJoinReadyMode())
                 return false;
             if (!readyAvailable || matchStarted || matchStartInProgress || mapChangePending)
@@ -39,8 +48,10 @@ namespace MatchZy
                 return PugShortStartPossible(out ct, out t);
             if (!reverseTeamSides.TryGetValue("CT", out Team? ctTeam) || !reverseTeamSides.TryGetValue("TERRORIST", out Team? tTeam))
                 return false;
-            if (ctTeam == null || tTeam == null || !IsOpenSizedTeam(ctTeam) || !IsOpenSizedTeam(tTeam))
+            if (ctTeam == null || tTeam == null)
                 return false;
+            if (!IsOpenSizedTeam(ctTeam) || !IsOpenSizedTeam(tTeam))
+                return RosterShortStartPossible(out ct, out t);
             (ct, _) = GetTeamPlayerCount((int)CsTeam.CounterTerrorist, false);
             (t, _) = GetTeamPlayerCount((int)CsTeam.Terrorist, false);
             if (!ReadyLogic.UnevenSides(ct, t, forceReadyMaxMissing.Value))
@@ -54,6 +65,75 @@ namespace MatchZy
             {
                 openSidesOwnSize = false;
             }
+        }
+
+        // Loaded match with listed players: at least one side has fewer players than it needs,
+        // everyone on it is ready, and it has enough players for .forceready
+        // (matchzy_forceready_max_missing, matchzy_ready_max_missing, min_players_to_ready). The
+        // match would start if those sides typed .forceready, so the countdown may do it for them.
+        // Not while one of the team's registered players is on the server without a team yet
+        // (still loading in): then the side is about to be complete.
+        private bool RosterShortStartPossible(out int ct, out int t)
+        {
+            (ct, _) = GetTeamPlayerCount((int)CsTeam.CounterTerrorist, false);
+            (t, _) = GetTeamPlayerCount((int)CsTeam.Terrorist, false);
+            if (!readyShortStartLoaded.Value || !allowForceReady)
+                return false;
+            int perTeam = EffectiveReadyPerTeam();
+            var shortSides = new List<CsTeam>();
+            foreach (CsTeam side in new[] { CsTeam.CounterTerrorist, CsTeam.Terrorist })
+            {
+                if (IsTeamReady((int)side))
+                    continue;
+                (int present, int ready) = GetTeamPlayerCount((int)side, false);
+                if (!ReadyLogic.ShortSideMayStart(present, ready, RequiredPlayersOnSide((int)side), ForceReadyMinimum((int)side), perTeam))
+                    return false;
+                if (RosterPlayerLoadingIn(side))
+                    return false;
+                shortSides.Add(side);
+            }
+            if (shortSides.Count == 0)
+                return false;
+
+            // Would the match start with those sides force-readied? Asked through the real ready
+            // check, so spectators, the other side and every ready convar keep their say.
+            var before = shortSides.ToDictionary(s => s, s => teamReadyOverride[s]);
+            bool starts;
+            try
+            {
+                foreach (CsTeam side in shortSides)
+                    teamReadyOverride[side] = true;
+                starts = IsTeamsReady() && IsSpectatorsReady();
+            }
+            finally
+            {
+                foreach (var (side, was) in before)
+                    teamReadyOverride[side] = was;
+            }
+            if (starts)
+                shortStartForceSides.AddRange(shortSides);
+            return starts;
+        }
+
+        // A registered player of the team on `side` who is connected but on no team yet.
+        private bool RosterPlayerLoadingIn(CsTeam side)
+        {
+            if (!reverseTeamSides.TryGetValue(side == CsTeam.CounterTerrorist ? "CT" : "TERRORIST", out Team? team) || team == null)
+                return false;
+            var roster = new HashSet<ulong>();
+            foreach (string id in RosterPlayerIds(team))
+                if (ulong.TryParse(id, out ulong steamId))
+                    roster.Add(steamId);
+            if (roster.Count == 0)
+                return false;
+            foreach (var p in Utilities.GetPlayers())
+            {
+                if (p == null || !p.IsValid || p.IsBot || p.IsHLTV)
+                    continue;
+                if (p.TeamNum == (int)CsTeam.None && roster.Contains(p.SteamID))
+                    return true;
+            }
+            return false;
         }
 
         // Pug (no match loaded): every player on T and CT is ready, but they are fewer than
@@ -109,6 +189,12 @@ namespace MatchZy
             }
             shortStartAt = null;
             Log($"[ShortStart] Everyone is ready, starting the match {ct}v{t}.");
+            // Loaded match: the short sides are force-readied, exactly as .forceready leaves them.
+            foreach (CsTeam side in shortStartForceSides)
+            {
+                teamReadyOverride[side] = true;
+                Log($"[ShortStart] {side} starts short-handed (force-readied by the countdown).");
+            }
             openSidesOwnSize = true;
             shortStartNow = true;
             try
