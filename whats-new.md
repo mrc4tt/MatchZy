@@ -6,6 +6,7 @@ A short summary of each release. The [full changelog](changelog.md) has the deta
 
 - **New:** Practice: `.nades` has a **Delete a lineup** entry that lists your own lineups and deletes the one you pick.
 - **New:** `matchzy_ready_short_start_loaded` (default `false`): with `true`, a 4v5 or 4v4 in a loaded match with listed players starts by itself. When a team is one player short and everyone on the server is ready, a 20 second countdown starts the match, without `.forceready` or an admin.
+- **New:** `get5_status` reports `round_time` (milliseconds since the freeze time ended) while the match is live. It was always `null`.
 - **New:** A mistyped chat command gets a "Did you mean .ready?" reply naming the closest command. New setting `matchzy_command_suggestions` (default `true`) turns it off.
 - **New:** Practice: `.delsmoke`, `.deletesmoke`, `.dellineup`, `.deletelineup` and `.delnades` do the same as `.delnade`.
 - **Changed:** Practice: saving a lineup also says how to delete it (`.delnade <name>`).
