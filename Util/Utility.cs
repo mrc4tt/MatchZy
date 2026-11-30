@@ -3295,10 +3295,10 @@ namespace MatchZy
         /// </summary>
         private bool IsHalfSwapPendingInEngine()
         {
-            if (!teamSidesAheadOfEngine)
-                return false;
-            try { return GetGameRules()?.SwitchingTeamsAtRoundReset == true; }
-            catch { return false; }
+            // The flag alone: it lives from the swap at round end to the next round start. The
+            // gamerules m_bSwitchingTeamsAtRoundReset check that used to sit here is not set when
+            // the map ends on a round that swaps sides, which left the final scores swapped.
+            return teamSidesAheadOfEngine;
         }
 
         /// <summary>
