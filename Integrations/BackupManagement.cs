@@ -652,6 +652,8 @@ namespace MatchZy
                 }
                 if (backupData.TryGetValue("team1_side", out var team1Side))
                 {
+                    // The backup's sides are the ones the restored round is played on.
+                    teamSidesAheadOfEngine = false;
                     if (team1Side == "CT")
                     {
                         teamSides[matchzyTeam1] = "CT";
