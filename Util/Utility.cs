@@ -83,6 +83,24 @@ namespace MatchZy
             }
         }
 
+        // Utilities.GetPlayerFromSteamId builds a SteamID from the number, and upstream
+        // CounterStrikeSharp throws ArgumentOutOfRangeException for one that is not a real account
+        // (0: no strategy owner yet, the roles of a strategy loaded from disk, a bot). Every
+        // caller means "nobody" in that case.
+        private static CCSPlayerController? PlayerFromSteamId(ulong steamId)
+        {
+            if (steamId == 0)
+                return null;
+            try
+            {
+                return Utilities.GetPlayerFromSteamId(steamId);
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                return null;
+            }
+        }
+
         private void ReplyToUserCommand(CCSPlayerController? player, string message, bool console = false)
         {
             if (player == null)

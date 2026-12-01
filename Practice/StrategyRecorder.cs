@@ -95,15 +95,15 @@ namespace MatchZy
             stratGeneration++;
             if (activeStrat != null)
                 foreach (var role in activeStrat.Roles)
-                    UnfreezeStratPlayer(Utilities.GetPlayerFromSteamId(role.SteamId));
+                    UnfreezeStratPlayer(PlayerFromSteamId(role.SteamId));
             activeStrat = null;
             if (activeSlotRecording != null)
-                UnfreezeStratPlayer(Utilities.GetPlayerFromSteamId(activeSlotRecording.SteamId));
+                UnfreezeStratPlayer(PlayerFromSteamId(activeSlotRecording.SteamId));
             activeSlotRecording = null;
             // A ".strat <name> me <n>" owner frozen by StartStratCountdown: the bumped generation
             // stops the countdown timer that would unfreeze them, so undo the freeze here.
             if (stratPlaybackPending)
-                UnfreezeStratPlayer(Utilities.GetPlayerFromSteamId(stratPlaybackOwner));
+                UnfreezeStratPlayer(PlayerFromSteamId(stratPlaybackOwner));
             lastStrats.Clear();
             stratPlaybackBots.Clear();
             stratPlaybackPending = false;
@@ -167,7 +167,7 @@ namespace MatchZy
                 if (generation != stratGeneration)
                     return;
                 foreach (var role in strat.Roles)
-                    FreezeStratPlayer(Utilities.GetPlayerFromSteamId(role.SteamId));
+                    FreezeStratPlayer(PlayerFromSteamId(role.SteamId));
             });
             PrintToStratRoles(strat, "matchzy.st.recstart", strat.Roles.Count, StratCountdownSeconds);
             PrintToStratRoles(strat, "matchzy.st.roles", roles);
@@ -185,7 +185,7 @@ namespace MatchZy
                 if (generation != stratGeneration || activeStrat != strat)
                     return;
                 foreach (var role in strat.Roles)
-                    UnfreezeStratPlayer(Utilities.GetPlayerFromSteamId(role.SteamId));
+                    UnfreezeStratPlayer(PlayerFromSteamId(role.SteamId));
                 strat.Recording = true;
                 PrintToStratRoles(strat, "matchzy.st.recording");
             }, TimerFlags.STOP_ON_MAPCHANGE);
@@ -196,7 +196,7 @@ namespace MatchZy
             var slot = activeSlotRecording;
             if (slot != null && slot.Recording)
             {
-                var recorder = Utilities.GetPlayerFromSteamId(slot.SteamId);
+                var recorder = PlayerFromSteamId(slot.SteamId);
                 if (slot.Path.Frames.Count >= MaxStratFrames || !TryCapturePathFrame(recorder, out var slotFrame))
                     FinishSlotRecording();
                 else
@@ -212,7 +212,7 @@ namespace MatchZy
                 {
                     if (role.Done)
                         continue;
-                    var player = Utilities.GetPlayerFromSteamId(role.SteamId);
+                    var player = PlayerFromSteamId(role.SteamId);
                     // Death, team change or disconnect ends that role; the others keep going.
                     if (player == null || player.Team != strat.Team || !TryCapturePathFrame(player, out var frame))
                     {
@@ -259,7 +259,7 @@ namespace MatchZy
             activeStrat = null;
             stratGeneration++;
             foreach (var role in strat.Roles)
-                UnfreezeStratPlayer(Utilities.GetPlayerFromSteamId(role.SteamId));
+                UnfreezeStratPlayer(PlayerFromSteamId(role.SteamId));
 
             TrimStratIdle(strat);
             strat.Roles.RemoveAll(r => r.Path.Frames.Count < 2);
@@ -642,7 +642,7 @@ namespace MatchZy
         {
             stratGeneration++;
             stratPlaybackPending = false;
-            var owner = Utilities.GetPlayerFromSteamId(stratPlaybackOwner);
+            var owner = PlayerFromSteamId(stratPlaybackOwner);
             if (owner != null)
                 UnfreezeStratPlayer(owner);
             foreach (int uid in stratPlaybackBots)
@@ -681,7 +681,7 @@ namespace MatchZy
         {
             foreach (var role in strat.Roles)
             {
-                var p = Utilities.GetPlayerFromSteamId(role.SteamId);
+                var p = PlayerFromSteamId(role.SteamId);
                 if (IsHumanPlayerValid(p))
                     PrintToPlayerChat(p!, Localizer.ForPlayer(p, key, args));
             }
@@ -811,7 +811,7 @@ namespace MatchZy
             if (take == null)
                 return;
             activeSlotRecording = null;
-            var player = Utilities.GetPlayerFromSteamId(take.SteamId);
+            var player = PlayerFromSteamId(take.SteamId);
             UnfreezeStratPlayer(player);
             StopStratPlayback();
             bool recorded = take.Recording;
