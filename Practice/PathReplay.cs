@@ -120,7 +120,7 @@ namespace MatchZy
             // A .rec countdown froze its player (MOVETYPE_NONE); its unfreeze timer now sees no
             // pending entry and returns, so undo the freeze here (fresh lookup, the player may be gone).
             foreach (ulong steamId in pendingRecCountdowns.Keys)
-                UnfreezeStratPlayer(Utilities.GetPlayerFromSteamId(steamId));
+                UnfreezeStratPlayer(PlayerFromSteamId(steamId));
             pendingRecCountdowns.Clear();
             lastPathRecordings.Clear();
             activePathReplays.Clear();
@@ -200,7 +200,7 @@ namespace MatchZy
         // thrower's running .rec, if any.
         private void AddThrowToPathRecording(int userId, GrenadeThrownData nade)
         {
-            if (activePathRecordings.Count == 0 && activeStrat == null)
+            if (activePathRecordings.Count == 0 && activeStrat == null && activeSlotRecording == null)
                 return;
             var player = Utilities.GetPlayerFromUserid(userId);
             if (player == null || !player.IsValid || player.IsBot)
@@ -430,7 +430,7 @@ namespace MatchZy
             _pathStopList?.Clear();
             foreach (var (steamId, recording) in activePathRecordings)
             {
-                var player = Utilities.GetPlayerFromSteamId(steamId);
+                var player = PlayerFromSteamId(steamId);
                 if (recording.Frames.Count >= MaxPathFrames || !TryCapturePathFrame(player, out var frame))
                 {
                     (_pathStopList ??= new()).Add(steamId);
@@ -446,7 +446,7 @@ namespace MatchZy
             {
                 var recording = activePathRecordings[steamId];
                 activePathRecordings.Remove(steamId);
-                var player = Utilities.GetPlayerFromSteamId(steamId);
+                var player = PlayerFromSteamId(steamId);
                 FinishPathRecording(IsHumanPlayerValid(player) ? player : null, steamId, recording);
             }
         }
@@ -792,7 +792,7 @@ namespace MatchZy
             {
                 pathReplayBots.Remove(state.OwnerSteamId);
                 KickReplayBot(uid);
-                var finishedOwner = Utilities.GetPlayerFromSteamId(state.OwnerSteamId);
+                var finishedOwner = PlayerFromSteamId(state.OwnerSteamId);
                 if (announce && IsHumanPlayerValid(finishedOwner))
                     ReplyToUserCommand(finishedOwner, Localizer.ForPlayer(finishedOwner, "matchzy.rp.finished"));
                 return;
@@ -818,7 +818,7 @@ namespace MatchZy
             }
             if (!announce)
                 return;
-            var owner = Utilities.GetPlayerFromSteamId(state.OwnerSteamId);
+            var owner = PlayerFromSteamId(state.OwnerSteamId);
             if (IsHumanPlayerValid(owner))
                 ReplyToUserCommand(owner, Localizer.ForPlayer(owner, "matchzy.rp.finished"));
         }

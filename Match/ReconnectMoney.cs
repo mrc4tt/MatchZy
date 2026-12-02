@@ -127,7 +127,7 @@ namespace MatchZy
                     reconnectMoneyCaps.Remove(steamId);
                     return;
                 }
-                var player = Utilities.GetPlayerFromSteamId(steamId);
+                var player = PlayerFromSteamId(steamId);
                 if (player == null || !player.IsValid || !player.UserId.HasValue
                     || player.Connected != PlayerConnectedState.Connected)
                     return;

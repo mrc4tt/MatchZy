@@ -218,7 +218,7 @@ namespace MatchZy
                     KillNadeFollowTrailBeam(_nfTrailBeams.Dequeue().Raw);
                 foreach (var (id, f) in _nadeFollows.ToList())
                 {
-                    var player = Utilities.GetPlayerFromSteamId(id);
+                    var player = PlayerFromSteamId(id);
                     var pawn = player != null && player.IsValid ? player.PlayerPawn.Value : null;
                     if (!isPractice || player == null || pawn == null || !pawn.IsValid || !player.PawnIsAlive)
                     {
@@ -468,7 +468,7 @@ namespace MatchZy
                 {
                     try
                     {
-                        var player = Utilities.GetPlayerFromSteamId(id);
+                        var player = PlayerFromSteamId(id);
                         bool alive = player != null && player.IsValid && player.PawnIsAlive;
                         StopNadeFollow(player, id, putBack: alive, unloading);
                     }

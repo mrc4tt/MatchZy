@@ -4,7 +4,7 @@ Based on [MatchZy](https://github.com/shobhit-pathak/MatchZy) by Shobhit Pathak,
 
 # 1.0.31
 
-#### November 28, 2026
+#### December 1, 2026
 
 - Practice: saving a lineup (`.savenade`, `.save`) now also says how to delete it: `.delnade <name>`, or **Delete a lineup** in `.nades`. Nothing on screen told a player the delete command.
 - Practice: `.nades` has a **Delete a lineup** entry: it lists your own lineups on the map and deletes the one you pick after a yes/no. Lineups in the shared library are not listed (`.libremove`).
@@ -15,6 +15,8 @@ Based on [MatchZy](https://github.com/shobhit-pathak/MatchZy) by Shobhit Pathak,
 - A mistyped chat command gets a reply naming the closest command: `.redy` answers "Did you mean .ready?". Only near misses of one command are answered (4 letters or more, one or two letters off), so other plugins' dot commands and normal chat get no reply. `matchzy_command_suggestions false` turns it off (default `true`).
 - Practice: the argument forms of the lineup, bot position, saved position, spawn, `.back`, `.delay` and `.throwindex` chat commands (`.delnade x`, `.ln x`, `.spawn 3`, ...) now answer "Practice mode is not active!" outside practice mode. They did nothing and said nothing. That reply also names `.prac` now.
 - Practice: "not found" replies for lineups, bot positions, strategies and the shared library now name the command that lists the names (`.listnades`, `.listbp`, `.liststrat`, `.liblist`).
+- Practice: fixed `.stratslot`, `.strat`, the `.strats` menu and leaving practice mode doing nothing on upstream CounterStrikeSharp (the server console showed `ArgumentOutOfRangeException` in `GetPlayerFromSteamId`). A strategy with no owner yet, or one loaded from disk, was looked up with SteamID 0, which upstream rejects.
+- Practice: grenades thrown while recording a slot with `.stratslot` are now part of the slot, so the bot throws them in `.strat`. They were left out (only `.rec` and `.stratrec` kept them). Slots recorded before this have no grenades: record them again.
 
 # 1.0.30
 

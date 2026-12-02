@@ -233,7 +233,7 @@ namespace MatchZy
                 if (!isPractice)
                 {
                     foreach (ulong id in _jtViews.Keys.ToList())
-                        ClearJtView(Utilities.GetPlayerFromSteamId(id), id);
+                        ClearJtView(PlayerFromSteamId(id), id);
                     _jtPersonal.Clear();
                     StopJtWatch();
                     return;
@@ -675,7 +675,7 @@ namespace MatchZy
         {
             foreach (ulong id in _jtViews.Keys.ToList())
             {
-                try { ClearJtView(Utilities.GetPlayerFromSteamId(id), id); }
+                try { ClearJtView(PlayerFromSteamId(id), id); }
                 catch (Exception e) { Log($"[NadeTutorial] shutdown view: {e.Message}"); }
             }
             _jtViews.Clear();
