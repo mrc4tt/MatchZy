@@ -358,6 +358,8 @@
     "matchzy.gl.packnotfound": "{green}[GrenadeLib]{default} Ingen delt lineup {green}{0}{default} paa denne map. {green}.liblist{default} viser navnene.",
     "matchzy.gl.packempty": "{green}[GrenadeLib]{default} Det delte bibliotek har ingen lineups til denne map.",
     "matchzy.gl.packcount": "{green}[GrenadeLib]{default} Delt bibliotek ({green}{0}{default} lineups):",
+    "matchzy.gl.shared": "{green}[GrenadeLib]{default} {green}{0}{default} private lineups er nu delt: alle spillere kan se dem.",
+    "matchzy.gl.sharednone": "{green}[GrenadeLib]{default} Der er ingen private lineups at dele.",
     "matchzy.coach.matchonly": "Coach-kommandoen kan kun bruges i match-tilstand!",
     "matchzy.coach.disabled": "Coaching er slået fra på denne server.",
     "matchzy.coach.notinliveround": "Du kan kun blive coach under warmup eller freezetime.",
