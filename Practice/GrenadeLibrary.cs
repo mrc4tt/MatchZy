@@ -929,7 +929,7 @@ namespace MatchZy
                 Log($"[GrenadeLibrary] save refused: {GrenadeLibraryPath} failed to parse. Fix or remove it first.");
                 return false;
             }
-            File.WriteAllText(GrenadeLibraryPath, JsonSerializer.Serialize(pack, new JsonSerializerOptions { WriteIndented = true }));
+            WriteTextAtomic(GrenadeLibraryPath, JsonSerializer.Serialize(pack, new JsonSerializerOptions { WriteIndented = true }));
             return true;
         }
 

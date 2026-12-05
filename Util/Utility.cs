@@ -1032,6 +1032,10 @@ namespace MatchZy
                     {
                         if (p == null || !p.IsValid || p.IsBot || p.IsHLTV)
                             continue;
+                        // Still loading in: the controller can carry a team before it has a pawn
+                        // to respawn.
+                        if (p.Connected != PlayerConnectedState.Connected)
+                            continue;
                         if (p.TeamNum != (byte)CsTeam.Terrorist && p.TeamNum != (byte)CsTeam.CounterTerrorist)
                             continue;
                         if (matchzyTeam1.coach.Contains(p) || matchzyTeam2.coach.Contains(p))

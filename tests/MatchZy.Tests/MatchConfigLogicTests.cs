@@ -31,6 +31,12 @@ public class MatchConfigLogicTests
     [Fact]
     public void ValidConfigPasses() => Assert.Equal("", Validate(ValidConfig));
 
+    // num_maps is listed before maplist: counting the maps must not throw on a maplist that is
+    // not an array, the maplist check reports it.
+    [Fact]
+    public void MapListThatIsNotAnArrayFailsWithoutThrowing() =>
+        Assert.NotEqual("", ValidateWith("maplist", "de_dust2"));
+
     [Theory]
     [InlineData("maplist")]
     [InlineData("team1")]

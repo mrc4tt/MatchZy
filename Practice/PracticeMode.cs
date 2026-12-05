@@ -666,7 +666,7 @@ namespace MatchZy
                     string updatedJson = JsonSerializer.Serialize(savedNadesDict, new JsonSerializerOptions { WriteIndented = true });
 
                     // Write the updated JSON content back to the file
-                    File.WriteAllText(savednadesPath, updatedJson);
+                    WriteTextAtomic(savednadesPath, updatedJson);
                     ShowNadeMarksAfterSave(player);
 
                     PrintToPlayerChat(player, Localizer.ForPlayer(player, "matchzy.pm.lineupsavedsucces", lineupName));
@@ -768,7 +768,7 @@ namespace MatchZy
 
                 if (deleted.Count > 0)
                 {
-                    File.WriteAllText(savednadesPath, JsonSerializer.Serialize(savedNadesDict, new JsonSerializerOptions { WriteIndented = true }));
+                    WriteTextAtomic(savednadesPath, JsonSerializer.Serialize(savedNadesDict, new JsonSerializerOptions { WriteIndented = true }));
                     ForgetDeletedLineups(player, deleted);
                     RefreshNadeMarkersIfActive(player);
                     ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.pm.nadesdeleted", string.Join(", ", deleted)));
@@ -866,7 +866,7 @@ namespace MatchZy
                         string updatedJson = JsonSerializer.Serialize(savedNadesDict, new JsonSerializerOptions { WriteIndented = true });
 
                         // Write the updated JSON content back to the file
-                        File.WriteAllText(savednadesPath, updatedJson);
+                        WriteTextAtomic(savednadesPath, updatedJson);
                         RefreshNadeMarkersIfActive(player);
 
                         // ReplyToUserCommand(player, $"Lineup '{lineupName}' imported and saved successfully.");
@@ -897,6 +897,16 @@ namespace MatchZy
         // empty dict so the normal "no lineups" branches fire instead.
         private static string ReadSavedNadesJson(string path)
             => File.Exists(path) ? File.ReadAllText(path) : "{}";
+
+        // Write a lineup file through a temp file and a rename. File.WriteAllText truncates the
+        // file first, so a server that was killed or crashed mid-write left it empty or cut off,
+        // and every saved lineup was gone.
+        private static void WriteTextAtomic(string path, string text)
+        {
+            string tmp = path + ".tmp";
+            File.WriteAllText(tmp, text);
+            File.Move(tmp, path, overwrite: true);
+        }
 
         private void HandleListNadesCommand(CCSPlayerController? player, string nadeFilter)
         {
@@ -2313,8 +2323,23 @@ namespace MatchZy
         [GameEventHandler]
         public HookResult OnPlayerSpawn(EventPlayerSpawn @event, GameEventInfo info)
         {
+            try
+            {
+                return OnPlayerSpawnCore(@event);
+            }
+            catch (Exception e)
+            {
+                Log($"[EventPlayerSpawn FATAL] {e.Message}");
+                return HookResult.Continue;
+            }
+        }
+
+        private HookResult OnPlayerSpawnCore(EventPlayerSpawn @event)
+        {
             var player = @event.Userid;
             if (!IsPlayerValid(player))
+                return HookResult.Continue;
+            if (player!.PlayerPawn.Value == null)
                 return HookResult.Continue;
 
             // Reset noflash on spawn
@@ -5166,6 +5191,18 @@ namespace MatchZy
                 return;
             int uid = player.UserId.Value;
             respawnAtSavedLocation.Remove(uid);
+            // The .timer repeater would run on for nobody, and the next player with this userid
+            // would get the leaver's throws (.last, .back), saved positions and noflash.
+            if (playerTimers.Remove(uid, out var practiceTimer))
+                practiceTimer.KillTimer();
+            lastGrenadesData.Remove(uid);
+            lastGrenadeBackCursor.Remove(uid);
+            nadeSpecificLastGrenadeData.Remove(uid);
+            savedPlayerLocationData.Remove(uid);
+            namedPlayerPositions.Remove(uid);
+            flashTestList.Remove(uid);
+            noFlashList.Remove(uid);
+            lastSpawnMarkerUseTime.Remove(uid);
             ForgetBotLoadout(uid);
             // The leaver's override can be what kept buddha off (or the regen timer on); re-derive
             // the health mode from the players that remain.

@@ -39,6 +39,11 @@ namespace MatchZy
                 ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.menu.menumanagermissing"));
                 Log($"[Menu] CS2MenuManager not available: {e.Message}");
             }
+            catch (Exception e)
+            {
+                // Runs from a NextFrame callback: a menu that fails to build must not throw there.
+                Log($"[Menu FATAL] {e.Message}");
+            }
         }
 
         // Center-panel menu gate. A WasdMenu repaints the center HTML panel every tick, and the ready

@@ -19,6 +19,7 @@ namespace MatchZy
         // Seconds from the throw until an HE or a flashbang goes off (103 / 104 ticks measured).
         private const float SyncFuseSeconds = 1.6f;
         private const int SyncMaxLineups = 10;
+        private const int SyncMaxSimulated = 30;
 
         private static (string Key, ushort Item)? SyncGrenadeOf(string savedType) => (savedType ?? "").Trim().ToLowerInvariant() switch
         {
@@ -50,6 +51,9 @@ namespace MatchZy
 
             var picked = new List<(NadeLineup Lineup, string Key, ushort Item, Vector3 Pos, Vector3 Vel, float Time)>();
             int withoutThrow = 0;
+            // Each flight is up to 20 s of traces on the game thread, and a lineup that never comes
+            // to rest is simulated in full and then skipped: stop after this many.
+            int simulated = 0;
             foreach (var l in LoadLineupsForCurrentMap(player).OrderBy(l => l.Name, StringComparer.OrdinalIgnoreCase))
             {
                 if (wanted.Count > 0 && !wanted.Any(w => string.Equals(w, l.Name, StringComparison.OrdinalIgnoreCase)))
@@ -72,6 +76,8 @@ namespace MatchZy
                 else
                 {
                     var fuse = key is "molotov" or "incendiary" ? new GrenadeSimLogic.Fuse(air, MathF.Cos(slope * MathF.PI / 180f)) : default;
+                    if (++simulated > SyncMaxSimulated)
+                        break;
                     var flight = GrenadeSimLogic.Simulate(new GrenadeSimLogic.Launch(pos, vel), trace, 20f, 1, null, fuse);
                     if (!flight.Stopped)
                         continue;
@@ -422,7 +428,7 @@ namespace MatchZy
                     { "ThrowFrom", LineupFormat.Format(release.X, release.Y, release.Z) },
                     { "Duck", thrown.DuckAmount.ToString("0.##", CultureInfo.InvariantCulture) },
                 };
-                File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(all, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+                WriteTextAtomic(path, System.Text.Json.JsonSerializer.Serialize(all, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
                 ShowNadeMarksAfterSave(player);
                 PrintToPlayerChat(player, replaces
                     ? Localizer.ForPlayer(player, "matchzy.pp.menu.savelast.replaced", name, type, info.Throw)

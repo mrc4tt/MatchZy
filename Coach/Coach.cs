@@ -125,7 +125,8 @@ public partial class MatchZy
                     player.PlayerPawn.Value.TakesDamage = false;
 
                     HandleCoachWeapons(player);
-                    player.InGameMoneyServices!.Account = 0;
+                    if (player.InGameMoneyServices != null)
+                        player.InGameMoneyServices.Account = 0;
 
                     // Ensure they stay there
                     AddTimer(

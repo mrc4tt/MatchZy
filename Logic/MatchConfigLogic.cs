@@ -100,7 +100,7 @@ namespace MatchZy
                             return $"{field} should be at least 1!";
                         }
 
-                        if (field == "num_maps" && numMaps > jsonData["maplist"]!.ToObject<List<string>>()!.Count)
+                        if (field == "num_maps" && jsonData["maplist"] is JArray mapListForCount && numMaps > mapListForCount.Count)
                         {
                             return $"{field} should not be larger than the number of maps in maplist!";
                         }
