@@ -1489,24 +1489,56 @@ namespace MatchZy
                     return;
                 }
 
-                using var request = new HttpRequestMessage(HttpMethod.Post, url);
-                using var content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
                 string fileName = Path.GetFileName(filePath);
-                content.Headers.Add("MatchZy-FileName", fileName);
-                content.Headers.Add("MatchZy-MatchId", matchId.ToString());
-                content.Headers.Add("MatchZy-MapNumber", mapNumber.ToString());
-                content.Headers.Add("MatchZy-RoundNumber", roundNumber.ToString());
-                content.Headers.Add("Get5-FileName", fileName);
-                content.Headers.Add("Get5-MatchId", matchId.ToString());
-                content.Headers.Add("Get5-MapNumber", mapNumber.ToString());
-                content.Headers.Add("Get5-RoundNumber", roundNumber.ToString());
-                request.Content = content;
-                if (!string.IsNullOrEmpty(headerKey) && !string.IsNullOrEmpty(headerValue))
-                    request.Headers.TryAddWithoutValidation(headerKey, headerValue);
+                // matchzy_remote_backup_content_type: G5API reads the upload as a raw body and only
+                // does so for application/octet-stream. The bytes are the same JSON either way.
+                bool asOctetStream = string.Equals(remoteBackupContentType.Value?.Trim(), "application/octet-stream", StringComparison.OrdinalIgnoreCase);
+                byte[] bodyBytes = System.Text.Encoding.UTF8.GetBytes(body);
 
-                using var response = await _sharedHttpClient.SendAsync(request).ConfigureAwait(false);
-                if (!response.IsSuccessStatusCode)
-                    Log($"[UploadRoundBackup] Upload of {fileName} failed: {response.StatusCode}");
+                // A panel that keeps the backups has a hole for every upload that fails once (a
+                // restart of the panel, a 502 from its proxy): retry network errors, timeouts and
+                // 5xx/408/429. The next round's backup is its own upload, so give up after three.
+                const int maxAttempts = 3;
+                for (int attempt = 1; attempt <= maxAttempts; attempt++)
+                {
+                    bool lastAttempt = attempt == maxAttempts;
+                    try
+                    {
+                        using var request = new HttpRequestMessage(HttpMethod.Post, url);
+                        using var content = new ByteArrayContent(bodyBytes);
+                        content.Headers.ContentType = asOctetStream
+                            ? new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream")
+                            : new System.Net.Http.Headers.MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
+                        content.Headers.Add("MatchZy-FileName", fileName);
+                        content.Headers.Add("MatchZy-MatchId", matchId.ToString());
+                        content.Headers.Add("MatchZy-MapNumber", mapNumber.ToString());
+                        content.Headers.Add("MatchZy-RoundNumber", roundNumber.ToString());
+                        content.Headers.Add("Get5-FileName", fileName);
+                        content.Headers.Add("Get5-MatchId", matchId.ToString());
+                        content.Headers.Add("Get5-MapNumber", mapNumber.ToString());
+                        content.Headers.Add("Get5-RoundNumber", roundNumber.ToString());
+                        request.Content = content;
+                        if (!string.IsNullOrEmpty(headerKey) && !string.IsNullOrEmpty(headerValue))
+                            request.Headers.TryAddWithoutValidation(headerKey, headerValue);
+
+                        using var attemptTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+                        using var response = await _sharedHttpClient.SendAsync(request, attemptTimeout.Token).ConfigureAwait(false);
+                        if (response.IsSuccessStatusCode)
+                            return;
+                        int code = (int)response.StatusCode;
+                        bool transient = code >= 500 || code == 408 || code == 429;
+                        if (!transient || lastAttempt)
+                        {
+                            Log($"[UploadRoundBackup] Upload of {fileName} failed: {response.StatusCode}{(attempt > 1 ? $" (attempt {attempt})" : "")}");
+                            return;
+                        }
+                    }
+                    catch (Exception e) when (!lastAttempt && (e is HttpRequestException || e is TaskCanceledException))
+                    {
+                        // Retried below.
+                    }
+                    await Task.Delay(TimeSpan.FromSeconds(attempt * 2)).ConfigureAwait(false);
+                }
             }
             catch (Exception e)
             {
@@ -1815,6 +1847,128 @@ namespace MatchZy
             LoadBackupFromArgument(player, rawArgs, callerName);
         }
 
+        // Get5's get5_loadbackup_url: a panel that stores the uploaded round backups restores one
+        // on a server that does not have the file (a restarted container, a match moved to another
+        // server). The file is downloaded into MatchZyDataBackup under its own name and restored
+        // through the same path as matchzy_loadbackup. Server console / RCON only, like
+        // matchzy_loadmatch_url: it makes the server fetch an arbitrary URL.
+        [ConsoleCommand("get5_loadbackup_url", "Downloads a round backup from the given URL and restores it")]
+        [ConsoleCommand("matchzy_loadbackup_url", "Downloads a round backup from the given URL and restores it")]
+        [CommandHelper(minArgs: 1, usage: "<url> [header name] [header value]")]
+        public void OnLoadBackupFromUrlCommand(CCSPlayerController? player, CommandInfo command)
+        {
+            if (player != null)
+                return;
+
+            string url = command.ArgByIndex(1);
+            string headerName = command.ArgCount > 3 ? command.ArgByIndex(2) : "";
+            string headerValue = command.ArgCount > 3 ? command.ArgByIndex(3) : "";
+
+            // The header value is usually an auth token: never write it to the log.
+            Log($"[LoadBackupFromUrl] Request received with URL: {RedactUrl(url)} headerName: {headerName}{(headerValue != "" ? " (header value set)" : "")}");
+
+            if (!IsValidUrl(url))
+            {
+                ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.mm.invalidurl", RedactUrl(url)));
+                Log($"[LoadBackupFromUrl] Invalid URL: {RedactUrl(url)}.");
+                return;
+            }
+
+            string fileName = BackupFileNameFromUrl(url);
+            // Native call: read it here, not inside Task.Run.
+            string backupFolder = Path.Combine(Server.GameDirectory, "csgo", "MatchZyDataBackup");
+            command.ReplyToCommand($"[MatchZy] Downloading the backup as {fileName}; the restore follows when it has arrived.");
+
+            Task.Run(async () =>
+            {
+                const int maxBackupBytes = 8 * 1024 * 1024;
+                try
+                {
+                    using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                    if (headerName != "")
+                        request.Headers.TryAddWithoutValidation(headerName, headerValue);
+
+                    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+                    using var response = await _sharedHttpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        Log($"[LoadBackupFromUrl] HTTP request failed with status code: {response.StatusCode}");
+                        return;
+                    }
+                    if (response.Content.Headers.ContentLength > maxBackupBytes)
+                    {
+                        Log($"[LoadBackupFromUrl] Refused: the response is {response.Content.Headers.ContentLength} bytes (limit {maxBackupBytes}).");
+                        return;
+                    }
+
+                    string json = await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false);
+                    if (json.Length > maxBackupBytes)
+                    {
+                        Log($"[LoadBackupFromUrl] Refused: the response is {json.Length} characters (limit {maxBackupBytes}).");
+                        return;
+                    }
+
+                    // A MatchZy backup is one flat JSON object of strings. Anything else (an HTML
+                    // error page, a panel's JSON error) must not land in the backup folder.
+                    Dictionary<string, string>? parsed;
+                    try
+                    {
+                        parsed = JsonSerializer.Deserialize<Dictionary<string, string>>(json, new JsonSerializerOptions { AllowTrailingCommas = true });
+                    }
+                    catch (JsonException)
+                    {
+                        parsed = null;
+                    }
+                    if (parsed == null || !parsed.ContainsKey("matchid"))
+                    {
+                        Log($"[LoadBackupFromUrl] Refused: the response ({json.Length} characters) is not a MatchZy round backup.");
+                        return;
+                    }
+
+                    Directory.CreateDirectory(backupFolder);
+                    string filePath = Path.Combine(backupFolder, fileName);
+                    string tempPath = filePath + ".download";
+                    await File.WriteAllTextAsync(tempPath, json).ConfigureAwait(false);
+                    File.Move(tempPath, filePath, overwrite: true);
+                    Log($"[LoadBackupFromUrl] Saved {fileName} ({json.Length} characters); restoring.");
+
+                    Server.NextFrame(() =>
+                    {
+                        try
+                        {
+                            bool restored = RestoreRoundBackup(null, fileName);
+                            Log($"[LoadBackupFromUrl] Restore of {fileName} {(restored ? "started" : "was refused")}.");
+                        }
+                        catch (Exception ex)
+                        {
+                            Log($"[LoadBackupFromUrl - FATAL] Restore of {fileName} failed: {ex.Message}");
+                        }
+                    });
+                }
+                catch (Exception ex)
+                {
+                    Log($"[LoadBackupFromUrl - FATAL] Download failed: {ex.Message}");
+                }
+            });
+        }
+
+        // The backup's own file name when the URL ends in one (the restore derives Valve's .txt name
+        // and the round number from it), limited to safe characters so it cannot leave the backup
+        // folder. Anything else gets a fixed name.
+        private static string BackupFileNameFromUrl(string url)
+        {
+            const string fallback = "matchzy_remote_backup.json";
+            if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri))
+                return fallback;
+            string name = Uri.UnescapeDataString(uri.AbsolutePath);
+            name = name[(name.LastIndexOfAny(new[] { '/', '\\' }) + 1)..];
+            if (name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
+                name = name[..^4] + ".json";
+            if (!System.Text.RegularExpressions.Regex.IsMatch(name, @"^[A-Za-z0-9_][A-Za-z0-9_.\-]{0,150}\.json$") || name.Contains(".."))
+                return fallback;
+            return name;
+        }
+
         [ConsoleCommand("css_backupmenu", "Shows available backups with restore commands")]
         [ConsoleCommand("css_backups", "Shows available backups with restore commands")]
         [ConsoleCommand("css_backup", "Shows available backups with restore commands")]
@@ -2058,6 +2212,16 @@ namespace MatchZy
             foreach (string backup in backups)
             {
                 string backupInfo = GetBackupInfo(backup);
+
+                // Server console / RCON: the plain "<file> <timestamp> <team1> <team2> <map> <score1>
+                // <score2>" row panels parse (G5API takes the file name from the first token). The
+                // numbered row below has no file name in it, so a panel found no backups at all.
+                if (player == null)
+                {
+                    reply(!string.IsNullOrEmpty(backupInfo) ? backupInfo : Path.GetFileName(backup));
+                    index++;
+                    continue;
+                }
 
                 if (!string.IsNullOrEmpty(backupInfo))
                 {

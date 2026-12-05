@@ -1987,6 +1987,7 @@ namespace MatchZy
         {
             try
             {
+                bool seriesAlreadyEnded = seriesEnded;
                 seriesEnded = false;
                 teamSidesAheadOfEngine = false;
                 owedSeriesStart = null;
@@ -2031,6 +2032,22 @@ namespace MatchZy
                         Team1Score = t1score,
                         Team2Score = t2score,
                     };
+
+                    // Get5 ends a cancelled series with series_end and no winner, and a Get5 panel
+                    // (G5API) closes the match and frees the server on that event only: it does not
+                    // know match_cancelled, so a match stopped on the server stayed open there.
+                    // Sent first, so a receiver of both sees the end before the reason.
+                    if (UseGet5Events && !seriesAlreadyEnded)
+                    {
+                        PublishEvent(new MatchZySeriesResultEvent
+                        {
+                            MatchId = liveMatchId,
+                            Winner = BuildWinnerFor(null),
+                            Team1SeriesScore = matchzyTeam1.seriesScore,
+                            Team2SeriesScore = matchzyTeam2.seriesScore,
+                            TimeUntilRestore = 0,
+                        });
+                    }
 
                     // Target taken now: matchConfig is reset (to the server's remote log settings) below.
                     PublishEvent(cancelledEvent);
@@ -2170,6 +2187,9 @@ namespace MatchZy
 
                 matchzyTeam1.seriesScore = 0;
                 matchzyTeam2.seriesScore = 0;
+                // The match title belongs to the match that just ended.
+                if (!string.IsNullOrEmpty(matchConfig.MatchTitle))
+                    Server.ExecuteCommand("mp_teammatchstat_txt \"\"");
 
                 if (autoTeamNamesEnabled.Value)
                 {
@@ -3559,6 +3579,9 @@ namespace MatchZy
 
                     // Queued now, on the game thread, so it is sent in order with the other events.
                     PublishEvent(roundEndEvent);
+                    // The round a backup load ends was not played.
+                    if (!isRoundRestoring)
+                        SendRoundStatsEvent(roundEndEvent.RoundNumber, @event.Reason, winner);
                     // Nothing collected (GetPlayerStatsDict already said why): skip the empty write.
                     if (playerStatsDictionary.Count > 0)
                     {
@@ -4191,7 +4214,7 @@ namespace MatchZy
             player.PrintToChat(L("matchzy.help.quick.save"));
             player.PrintToChat(L("matchzy.help.quick.show"));
             player.PrintToChat(L("matchzy.help.quick.train"));
-            PrintHelpLine(player, "matchzy.help.line", L("matchzy.help.label.basics"), ".spawn .bot .nobot .clear .rethrow .last .god .ct .t");
+            PrintHelpLine(player, "matchzy.help.line", L("matchzy.help.label.basics"), ".spawn .bot .nobot .clear .rethrow .cam .last .god .ct .t");
             player.PrintToChat(L("matchzy.help.quick.more"));
         }
 
@@ -4823,6 +4846,7 @@ namespace MatchZy
                     ["matchzy_remote_backup_url"] = Str(() => backupUploadURL, v => backupUploadURL = v),
                     ["matchzy_remote_backup_header_key"] = Str(() => backupUploadHeaderKey, v => backupUploadHeaderKey = v),
                     ["matchzy_remote_backup_header_value"] = Str(() => backupUploadHeaderValue, v => backupUploadHeaderValue = v),
+                    ["matchzy_remote_backup_content_type"] = Str(() => remoteBackupContentType.Value, v => remoteBackupContentType.Value = v),
                     // Console-command aliases of FakeConVar settings (ReadyTime.cs, TechPauseGet5.cs).
                     ["matchzy_time_to_start"] = Int(() => forfeitReadyTimeout.Value, v => forfeitReadyTimeout.Value = Math.Max(0, v)),
                     ["matchzy_time_to_start_veto"] = Int(() => forfeitVetoReadyTimeout.Value, v => forfeitVetoReadyTimeout.Value = Math.Max(-1, v)),
@@ -5127,6 +5151,7 @@ namespace MatchZy
                     // (humans only; bots report 0 for these).
                     // Advanced stats are keyed by steamid64 (BotStatsId for a bot, whose SteamID is 0).
                     advancedStats.TryGetValue(steamid64, out var adv);
+                    double kastPercent = adv?.KastPercentage ?? 0;
                     PlayerStats playerStatsInstance = new()
                     {
                         Kills = playerStats.Kills,
@@ -5167,6 +5192,30 @@ namespace MatchZy
                         Kast = adv?.KastRounds ?? 0,
                         Score = player.Score,
                         Mvps = player.MVPs,
+                        // The engine counts 1v1 and 1v2 itself (wins above come from it too).
+                        OneV1Attempts = playerStats.I1v1Count,
+                        OneV2Attempts = playerStats.I1v2Count,
+                        OneV3Attempts = adv?.Clutch1v3Attempts ?? 0,
+                        OneV4Attempts = adv?.Clutch1v4Attempts ?? 0,
+                        OneV5Attempts = adv?.Clutch1v5Attempts ?? 0,
+                        TradedDeaths = adv?.TradedDeaths ?? 0,
+                        RoundsSurvived = adv?.RoundsSurvived ?? 0,
+                        Adr = StatsMathLogic.Adr(playerStats.Damage, roundsPlayed),
+                        HsPercent = StatsMathLogic.Percent(playerStats.HeadShotKills, playerStats.Kills),
+                        KastPercent = Math.Round(kastPercent, 1),
+                        Rating = StatsMathLogic.Rating(playerStats.Kills, playerStats.Deaths, playerStats.Damage, kastPercent, playerStats.Enemy3Ks, playerStats.Enemy4Ks, playerStats.Enemy5Ks, roundsPlayed),
+                        ShotsFired = playerStats.ShotsFiredTotal,
+                        ShotsOnTarget = playerStats.ShotsOnTargetTotal,
+                        Accuracy = StatsMathLogic.Percent(playerStats.ShotsOnTargetTotal, playerStats.ShotsFiredTotal),
+                        HeDamage = adv?.HeDamage ?? 0,
+                        FireDamage = adv?.FireDamage ?? 0,
+                        EnemyBlindTime = Math.Round(adv?.EnemyBlindTime ?? 0, 1),
+                        GrenadesThrown = adv != null ? new Dictionary<string, int>(adv.GrenadesThrown) : new Dictionary<string, int>(),
+                        EquipmentValue = playerStats.EquipmentValue,
+                        MoneySaved = playerStats.MoneySaved,
+                        CashEarned = playerStats.CashEarned,
+                        KillReward = playerStats.KillReward,
+                        LiveTime = playerStats.LiveTime,
                     };
 
                     StatsPlayer statsPlayer = new()
@@ -5174,6 +5223,7 @@ namespace MatchZy
                         SteamId = steamid64.ToString(),
                         Name = player.PlayerName,
                         Stats = playerStatsInstance,
+                        IsBot = player.IsBot,
                     };
 
                     int ctTeamNum = reverseTeamSides["CT"] == matchzyTeam1 ? 1 : 2;
@@ -5279,6 +5329,8 @@ namespace MatchZy
 
         private void Log(string message)
         {
+            if (matchLoadLogCapture)
+                matchLoadLogTail = message;
             Console.WriteLine("[MatchZy] " + message);
         }
 

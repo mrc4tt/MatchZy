@@ -281,6 +281,9 @@ public class Get5FreezetimePlayer : Get5PlayerInfo
 
     [JsonPropertyName("money")]
     public int Money { get; init; }
+
+    [JsonPropertyName("equipment_value")]
+    public int EquipmentValue { get; init; }
 }
 
 // MatchZy-only: freeze time ended, with every player's loadout state.
@@ -294,6 +297,20 @@ public class Get5FreezetimeEndEvent : MatchZyRoundEvent
 
     [JsonPropertyName("players")]
     public required List<Get5FreezetimePlayer> Players { get; init; }
+
+    // Equipment value of each side and the buy type derived from it ("pistol", "eco", "force",
+    // "full"; null for a side without players).
+    [JsonPropertyName("ct_equipment_value")]
+    public int CtEquipmentValue { get; init; }
+
+    [JsonPropertyName("t_equipment_value")]
+    public int TEquipmentValue { get; init; }
+
+    [JsonPropertyName("ct_buy_type")]
+    public string? CtBuyType { get; init; }
+
+    [JsonPropertyName("t_buy_type")]
+    public string? TBuyType { get; init; }
 
     public Get5FreezetimeEndEvent()
         : base("freezetime_end") { }

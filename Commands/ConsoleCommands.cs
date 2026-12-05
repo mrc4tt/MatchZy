@@ -874,6 +874,16 @@ namespace MatchZy
         [ConsoleCommand("css_exitscrim", "Ends and resets match")]
         public void OnStopMatchCommand(CCSPlayerController? player, CommandInfo? command)
         {
+            // "css_endmatch team1|team2" (what G5API sends for a forfeit) names the winner: same as
+            // get5_endmatch <team>. Without it the match was cancelled with no winner and no
+            // map_result / series_end. The handler does its own admin check.
+            string stopWinnerArg = command != null && command.ArgCount >= 2 ? command.ArgByIndex(1).Trim().ToLowerInvariant() : "";
+            if (stopWinnerArg == "team1" || stopWinnerArg == "team2")
+            {
+                OnEndMatchCommand(player, command);
+                return;
+            }
+
             if (IsPlayerAdmin(player, "css_endmatch", "@css/config"))
             {
                 // Block end/reset during endscreen/post-game to avoid instability

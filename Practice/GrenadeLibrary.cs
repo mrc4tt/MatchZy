@@ -272,7 +272,11 @@ namespace MatchZy
                 }
                 else
                 {
+                    // The marks are one set for the server. It was built from the lineups of the
+                    // first player who asked, so a second player saw that player's lineups and
+                    // not their own: rebuild it with this viewer's lineups added.
                     _nadeViewers.Add(player.SteamID);
+                    RefreshNadeMarkersIfActive(player);
                     ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.gl.showing", activeNadeGroups.Sum(g => g.Lineups.Count)));
                     if (!_jtModelsPrecached)
                         ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.gl.trainernotready"));
@@ -284,7 +288,7 @@ namespace MatchZy
                 HideNadeMarkers(); // clear any previous set first
                 _nadeMarksWanted = true;
                 RefreshGlowAssertQuiet();
-                var lineups = LoadLineupsForCurrentMap(player!);
+                var lineups = LoadLineupsForOwners(new[] { player!.SteamID });
                 if (lineups.Count == 0)
                 {
                     ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.gl.none"));
@@ -329,6 +333,8 @@ namespace MatchZy
             _nadeViewerFilters.Remove(player.SteamID);
             if (_nadeViewers.Count == 0)
                 HideNadeMarkers();
+            else
+                RefreshNadeMarkersIfActive(player); // without this player's own lineups
             ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.gl.hidden"));
         }
 
@@ -359,7 +365,9 @@ namespace MatchZy
                 _nadeViewers.UnionWith(viewers);
                 foreach (var (steam, f) in filters)
                     _nadeViewerFilters[steam] = f;
-                var lineups = LoadLineupsForCurrentMap(player!);
+                // Every viewer's own lineups, not only those of the player who caused the refresh:
+                // one player's save or delete took the other viewers' own marks away.
+                var lineups = LoadLineupsForOwners(viewers);
                 var groups = GroupLineups(lineups);
                 foreach (var g in groups)
                     DrawNadeMarkerGroup(g);
@@ -596,6 +604,11 @@ namespace MatchZy
 
         // ── data loading (private savednades + global pack), current map only ────────────
         private List<NadeLineup> LoadLineupsForCurrentMap(CCSPlayerController player)
+            => LoadLineupsForOwners(new[] { player.SteamID });
+
+        // The lineups of the "default" group, of each given player and of the shared pack. The
+        // marks (.shownades) are one set for all viewers, so they are loaded for all of them.
+        private List<NadeLineup> LoadLineupsForOwners(IEnumerable<ulong> steamIds)
         {
             var result = new List<NadeLineup>(256);
             string map = Server.MapName;
@@ -610,7 +623,11 @@ namespace MatchZy
                 if (File.Exists(path))
                 {
                     var dict = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, Dictionary<string, string>>>>(ReadSavedNadesJson(path));
-                    foreach (string owner in new[] { "default", player.SteamID.ToString() })
+                    var owners = new List<string> { "default" };
+                    foreach (ulong steamId in steamIds)
+                        if (!owners.Contains(steamId.ToString()))
+                            owners.Add(steamId.ToString());
+                    foreach (string owner in owners)
                         if (dict != null && dict.TryGetValue(owner, out var slots))
                             AddLineupsFromSlots(slots, map, global: false, result);
                 }
@@ -987,6 +1004,81 @@ namespace MatchZy
             catch (Exception e)
             {
                 Log($"[GrenadeLibrary] libadd: {e.Message}");
+            }
+        }
+
+        // .sharenades [all] - move every player's private lineups (this map, or all maps) into the
+        // "default" group of savednades.json, which every player sees. For a server whose players
+        // saved lineups privately (matchzy_save_nades_as_global_enabled off) and now want them
+        // shared, also those of players who no longer play there.
+        public void HandleShareNadesCommand(CCSPlayerController? player, string arg)
+        {
+            if (!isPractice || !IsPlayerValid(player)) return;
+            if (!IsPlayerAdmin(player, "css_sharenades", "@css/config")) { SendPlayerNotAdminMessage(player); return; }
+            arg = (arg ?? "").Trim().ToLowerInvariant();
+            if (arg != "" && arg != "all")
+            {
+                ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.cc.usage", ".sharenades [all]"));
+                return;
+            }
+            bool allMaps = arg == "all";
+
+            try
+            {
+                string map = Server.MapName;
+                string path = Path.Join(Server.GameDirectory + "/csgo/cfg", MatchZyCfgRel("savednades.json"));
+                var dict = File.Exists(path)
+                    ? JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, Dictionary<string, string>>>>(ReadSavedNadesJson(path))
+                    : null;
+                if (dict == null)
+                {
+                    ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.gl.sharednone"));
+                    return;
+                }
+                if (!dict.TryGetValue("default", out var shared)) { shared = new(); dict["default"] = shared; }
+
+                int moved = 0;
+                foreach (string owner in dict.Keys.Where(k => k != "default").ToList())
+                {
+                    var slots = dict[owner];
+                    foreach (string name in slots.Keys.ToList())
+                    {
+                        var info = slots[name];
+                        string lineupMap = info.GetValueOrDefault("Map") ?? "";
+                        if (!allMaps && lineupMap != map)
+                            continue;
+                        // Names are unique per group, not per map: a shared lineup of the same
+                        // name is another lineup unless it is the same spot and aim on that map.
+                        string target = name;
+                        if (shared.TryGetValue(name, out var existing))
+                        {
+                            bool same = existing.GetValueOrDefault("Map") == lineupMap
+                                && existing.GetValueOrDefault("Position") == info.GetValueOrDefault("Position")
+                                && existing.GetValueOrDefault("Angles") == info.GetValueOrDefault("Angles");
+                            if (!same)
+                                target = LineupNameLogic.Unique(name, shared.Keys);
+                        }
+                        shared[target] = info;
+                        slots.Remove(name);
+                        moved++;
+                    }
+                    if (slots.Count == 0)
+                        dict.Remove(owner);
+                }
+
+                if (moved == 0)
+                {
+                    ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.gl.sharednone"));
+                    return;
+                }
+                File.WriteAllText(path, JsonSerializer.Serialize(dict, new JsonSerializerOptions { WriteIndented = true }));
+                Log($"[GrenadeLibrary] sharenades: {moved} private lineup(s) moved to the shared group ({(allMaps ? "all maps" : map)}).");
+                RefreshNadeMarkersIfActive(player);
+                ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.gl.shared", moved));
+            }
+            catch (Exception e)
+            {
+                Log($"[GrenadeLibrary] sharenades: {e.Message}");
             }
         }
 
