@@ -20,6 +20,8 @@ namespace MatchZy
         public FakeConVar<bool> demoLiveOnly = new("matchzy_demo_live_only", "Only live maps (match, scrim, hill) are recorded: MatchZy sets tv_autorecord 0 and stops any GOTV recording that runs outside a live map (CS2's tv_autorecord records every map from load, also practice and an idle server for hours). MatchZy's own match demos are not affected. false = tv_autorecord is left as the server sets it. Default: false", false);
         public FakeConVar<bool> statsIncludeBots = new("matchzy_stats_include_bots", "Whether bots on CT/T get player stats (database, CSV and stats events). Bots have no SteamID, so each is recorded under a stable id of 90000000000000000 plus a hash of its name. Default: false", false);
 
+        public FakeConVar<string> remoteBackupContentType = new("matchzy_remote_backup_content_type", "Content-Type of the round backups sent to matchzy_remote_backup_url. \"application/json\" or \"application/octet-stream\" (what G5API accepts); the body is the same JSON either way. Default: application/json", "application/json");
+
         public FakeConVar<string> eventsFormat = new("matchzy_events_format", "Format of the live events sent to matchzy_remote_log_url (player_death, bomb_planted, player_hurt, ...). \"get5\" follows Get5's event schema (nested player/weapon objects, round_time), \"legacy\" is the flat format of 0.8.94 and older. Default: get5", "get5");
 
         public FakeConVar<int> emptyShutdownSeconds = new("matchzy_empty_shutdown_seconds", "Close the server (quit) after it has had no players for this many seconds, counted from server start too. Sends server_shutdown with reason empty first and waits for demo and backup uploads. 0 = off. Default: 0", 0);
