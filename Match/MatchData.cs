@@ -27,6 +27,10 @@ public class StatsPlayer
 
     [JsonPropertyName("stats")]
     public required PlayerStats Stats { get; init; }
+
+    // Bots have a made-up steamid (matchzy_stats_include_bots, bot teams); a panel skips them by this.
+    [JsonPropertyName("is_bot")]
+    public bool IsBot { get; init; }
 }
 
 // Referred from PugSharp

@@ -41,6 +41,11 @@ namespace MatchZy
         [JsonPropertyName("teamplayers")]
         public JToken? teamPlayers;
 
+        // "captain": optional SteamID64 of the player who does the team's veto. 0 = not set
+        // (the first connected player in roster order is used).
+        [JsonIgnore, Newtonsoft.Json.JsonIgnore]
+        public ulong teamCaptain;
+
         // "coaches": optional roster of SteamIDs (same shapes as "players") that may join this team
         // as its coach. Listed coaches are made coaches automatically on connect.
         [JsonPropertyName("teamcoaches")]
@@ -206,6 +211,35 @@ namespace MatchZy
                 return;
             }
             command.ReplyToCommand($"Player {playerName} added to {playerTeam} successfully!");
+        }
+
+        // For panels: kick by SteamID64, so they need not parse "status" for the user id (which
+        // changes on every connect). get5_status lists steamid and userid of the players.
+        [ConsoleCommand("matchzy_kick", "Kicks the player with the given SteamID64")]
+        [CommandHelper(minArgs: 1, usage: "<steam64> [reason]")]
+        public void OnKickPlayerCommand(CCSPlayerController? player, CommandInfo command)
+        {
+            if (player != null)
+                return;
+            if (!ulong.TryParse(command.ArgByIndex(1), out ulong steamId))
+            {
+                command.ReplyToCommand("[MatchZy] Usage: matchzy_kick <steam64> [reason]");
+                return;
+            }
+            var target = Utilities.GetPlayers().FirstOrDefault(p => IsPlayerValid(p) && !p.IsBot && !p.IsHLTV && p.SteamID == steamId);
+            if (target == null || !target.UserId.HasValue)
+            {
+                command.ReplyToCommand($"[MatchZy] No player with SteamID {steamId} is on the server.");
+                return;
+            }
+            string reason = command.ArgCount > 2 ? string.Join(" ", Enumerable.Range(2, command.ArgCount - 2).Select(command.ArgByIndex)) : "";
+            reason = new string(reason.Where(c => c != '"' && c != ';' && !char.IsControl(c)).ToArray()).Trim();
+            if (reason.Length > 120)
+                reason = reason[..120];
+            int userId = target.UserId.Value;
+            Log($"[matchzy_kick] Kicking {target.PlayerName} ({steamId}){(reason != "" ? $": {reason}" : "")}");
+            command.ReplyToCommand($"[MatchZy] Kicked {target.PlayerName} ({steamId}).");
+            Server.NextFrame(() => Server.ExecuteCommand(reason != "" ? $"kickid {userId} \"{reason}\"" : $"kickid {userId}"));
         }
 
         [ConsoleCommand("matchzy_removeplayer", "Removes the player from all the teams")]

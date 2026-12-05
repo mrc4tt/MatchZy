@@ -38,6 +38,9 @@ namespace MatchZy
         // (A pool of exactly num_maps maps always skips the veto.)
         public bool SkipVeto { get; set; } = false;
 
+        // "match_title": shown in the spectator HUD (mp_teammatchstat_txt). Empty = none.
+        public string MatchTitle { get; set; } = "";
+
         [JsonPropertyName("match_id")]
         public long MatchId { get; set; }
 
