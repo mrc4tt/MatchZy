@@ -4,7 +4,7 @@ Based on [MatchZy](https://github.com/shobhit-pathak/MatchZy) by Shobhit Pathak,
 
 # 1.0.31
 
-#### December 1, 2026
+#### December 5, 2026
 
 - Practice: saving a lineup (`.savenade`, `.save`) now also says how to delete it: `.delnade <name>`, or **Delete a lineup** in `.nades`. Nothing on screen told a player the delete command.
 - Practice: `.nades` has a **Delete a lineup** entry: it lists your own lineups on the map and deletes the one you pick after a yes/no. Lineups in the shared library are not listed (`.libremove`).
@@ -17,6 +17,8 @@ Based on [MatchZy](https://github.com/shobhit-pathak/MatchZy) by Shobhit Pathak,
 - Practice: "not found" replies for lineups, bot positions, strategies and the shared library now name the command that lists the names (`.listnades`, `.listbp`, `.liststrat`, `.liblist`).
 - Practice: fixed `.stratslot`, `.strat`, the `.strats` menu and leaving practice mode doing nothing on upstream CounterStrikeSharp (the server console showed `ArgumentOutOfRangeException` in `GetPlayerFromSteamId`). A strategy with no owner yet, or one loaded from disk, was looked up with SteamID 0, which upstream rejects.
 - Practice: grenades thrown while recording a slot with `.stratslot` are now part of the slot, so the bot throws them in `.strat`. They were left out (only `.rec` and `.stratrec` kept them). Slots recorded before this have no grenades: record them again.
+- Practice: fixed `.shownades` not showing a player's own lineups when another player had turned the marks on first. The marks are one set for the server and were built from the lineups of the first player who asked, so a second player saw that player's lineups and not their own, also right after `.savenade`; and one player's save or delete took the other viewers' own marks away. The set now holds the lineups of every player who has the marks on (plus the shared ones), and is rebuilt when a player turns them on or off. Players with the marks on therefore see each other's lineups.
+- Practice: new `.sharenades` (Config admins): moves every player's private lineups on the current map to the shared group that all players see, `.sharenades all` for every map. For a server where lineups were saved per player (`matchzy_save_nades_as_global_enabled false`, the default) and are wanted by the whole team, also those of players who no longer play there. A shared lineup of the same name at another spot is kept; the moved one gets `<name>_2`. To save new lineups as shared from the start, set `matchzy_save_nades_as_global_enabled true` or type `.globalnades`.
 
 # 1.0.30
 

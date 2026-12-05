@@ -202,7 +202,7 @@ namespace MatchZy
         {
             ".savenade", ".sn", ".delnade", ".dn", ".deletenade", ".delnades", ".delsmoke", ".deletesmoke",
             ".dellineup", ".deletelineup", ".importnade", ".listnades", ".lin", ".loadnade", ".ln",
-            ".libadd", ".libremove", ".liblist", ".savebotpos", ".sbp", ".loadbotpos", ".lbp",
+            ".libadd", ".libremove", ".liblist", ".sharenades", ".savebotpos", ".sbp", ".loadbotpos", ".lbp",
             ".delbotpos", ".dbp", ".savepos", ".loadpos", ".delpos", ".spawn", ".sp", ".ctspawn", ".cts",
             ".tspawn", ".ts", ".back", ".delay", ".throwindex", ".throwidx",
         };
@@ -211,7 +211,7 @@ namespace MatchZy
         // A word handled in EventPlayerChat but missing here would get a "did you mean" reply for
         // a neighbouring command, so new dot-only argument commands go in this list
         // (ChatCommandCoverageTests reads this file and fails the build's tests when one is missing).
-        private static readonly string[] DotOnlyArgCommands = { ".cts", ".ts", ".libadd", ".libremove", ".liblist", ".delnades", ".report", ".map" };
+        private static readonly string[] DotOnlyArgCommands = { ".cts", ".ts", ".libadd", ".libremove", ".liblist", ".sharenades", ".delnades", ".report", ".map" };
 
         private HashSet<string>? _knownDotCommands;
 
@@ -768,6 +768,7 @@ namespace MatchZy
                 { ".lm", OnLandMarkerCommand },
                 { ".mynades", OnMyNadesCommand },
                 { ".shownades", HandleShowNadesCommand },
+                { ".sharenades", (p, _) => HandleShareNadesCommand(p, "") },
                 { ".hidenades", HandleHideNadesCommand },
                 { ".nadetoggle", HandleNadeToggleCommand },
                 { ".arc", OnArcCommand },
@@ -2059,6 +2060,11 @@ namespace MatchZy
                     if (cmdWord == ".libadd")
                     {
                         HandleLibAddCommand(player, messageCommandArg);
+                    }
+
+                    if (cmdWord == ".sharenades")
+                    {
+                        HandleShareNadesCommand(player, messageCommandArg);
                     }
 
                     if (cmdWord == ".libremove")

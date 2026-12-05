@@ -358,6 +358,8 @@
     "matchzy.gl.packnotfound": "{green}[GrenadeLib]{default} На этой карте нет общего лайнапа {green}{0}{default}. {green}.liblist{default} покажет названия.",
     "matchzy.gl.packempty": "{green}[GrenadeLib]{default} В общей библиотеке нет лайнапов для этой карты.",
     "matchzy.gl.packcount": "{green}[GrenadeLib]{default} Общая библиотека (лайнапов: {green}{0}{default}):",
+    "matchzy.gl.shared": "{green}[GrenadeLib]{default} Личные лайнапы ({green}{0}{default}) теперь общие: их видят все игроки.",
+    "matchzy.gl.sharednone": "{green}[GrenadeLib]{default} Нет личных лайнапов, которыми можно поделиться.",
     "matchzy.coach.matchonly": "Команду тренера можно использовать только в режиме матча!",
     "matchzy.coach.disabled": "Тренерство на этом сервере отключено.",
     "matchzy.coach.notinliveround": "Стать тренером можно только во время разминки или фризтайма.",
