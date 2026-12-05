@@ -358,6 +358,8 @@
     "matchzy.gl.packnotfound": "{green}[GrenadeLib]{default} Nuk ka lineup te perbashket {green}{0}{default} ne kete harte. {green}.liblist{default} i shfaq emrat.",
     "matchzy.gl.packempty": "{green}[GrenadeLib]{default} Libraria e perbashket nuk ka lineup per kete harte.",
     "matchzy.gl.packcount": "{green}[GrenadeLib]{default} Libraria e perbashket ({green}{0}{default} lineup):",
+    "matchzy.gl.shared": "{green}[GrenadeLib]{default} {green}{0}{default} lineup private tani jane te perbashketa: i shohin te gjithe lojtaret.",
+    "matchzy.gl.sharednone": "{green}[GrenadeLib]{default} Nuk ka lineup private per te ndare.",
     "matchzy.coach.matchonly": "Komanda e trajnerit mund të përdoret vetëm në modalitetin e ndeshjes!",
     "matchzy.coach.disabled": "Trajnimi është i çaktivizuar në këtë server.",
     "matchzy.coach.notinliveround": "Mund të bëheni trajner vetëm gjatë ngrohjes ose kohës së ngrirjes.",

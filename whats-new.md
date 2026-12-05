@@ -19,6 +19,8 @@ A short summary of each release. The [full changelog](changelog.md) has the deta
 - **Fixed:** The two teams' map scores were swapped in `map_result` and `get5_status` when a map ended on a round that swaps sides.
 - **Changed:** Practice: lineup, bot position and spawn chat commands typed outside practice mode now say that practice mode is not active.
 - **Changed:** Practice: "not found" replies name the command that lists the names (`.listnades`, `.listbp`, `.liststrat`, `.liblist`).
+- **Fixed:** Practice: `.shownades` did not show your own lineups when another player had turned the marks on first (also right after `.savenade`). Players with the marks on now see each other's lineups.
+- **New:** Practice: `.sharenades` (admins) moves every player's private lineups on the map to the shared group everyone sees; `.sharenades all` for all maps.
 
 ## 1.0.30 <small>November 25, 2026</small>
 

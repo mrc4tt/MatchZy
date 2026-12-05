@@ -358,6 +358,8 @@
     "matchzy.gl.packnotfound": "{green}[GrenadeLib]{default} Kein geteiltes Lineup {green}{0}{default} auf dieser Map. {green}.liblist{default} zeigt die Namen.",
     "matchzy.gl.packempty": "{green}[GrenadeLib]{default} Die geteilte Bibliothek hat keine Lineups für diese Map.",
     "matchzy.gl.packcount": "{green}[GrenadeLib]{default} Geteilte Bibliothek ({green}{0}{default} Lineups):",
+    "matchzy.gl.shared": "{green}[GrenadeLib]{default} {green}{0}{default} private Lineups sind jetzt geteilt: alle Spieler sehen sie.",
+    "matchzy.gl.sharednone": "{green}[GrenadeLib]{default} Es gibt keine privaten Lineups zum Teilen.",
     "matchzy.coach.matchonly": "Der Coach-Befehl kann nur im Match-Modus verwendet werden!",
     "matchzy.coach.disabled": "Coaching ist auf diesem Server deaktiviert.",
     "matchzy.coach.notinliveround": "Du kannst nur während der Aufwärmphase oder der Freezetime Coach werden.",
