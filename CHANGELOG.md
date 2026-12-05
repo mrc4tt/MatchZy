@@ -6,6 +6,11 @@ Based on [MatchZy](https://github.com/shobhit-pathak/MatchZy) by Shobhit Pathak,
 
 #### December 5, 2026
 
+- Events: the player stats of `round_end` and `map_result` now also carry `adr`, `hs_percent`, `kast_percent`, `rating`, the clutch attempts (`1v1_attempts` to `1v5_attempts`, next to the wins in `1v1` to `1v5`), `traded_deaths`, `rounds_survived`, `shots_fired`, `shots_on_target`, `accuracy`, `he_damage`, `fire_damage`, `enemy_blind_time`, `grenades_thrown` (per grenade type) and the engine's `equipment_value`, `money_saved`, `cash_earned`, `kill_reward` and `live_time`. A website or Discord bot had to wait for the stats JSON file for rating and ADR and could not work out a clutch or accuracy percentage at all. The existing fields are unchanged.
+- Events: new `round_stats`, sent right after `round_end`, with what each player did in that round (`kills`, `headshots`, `assists`, `damage`, `survived`, `traded`, `trade_kills`, `opening_kill`, `opening_death`, `kast`), the round's clutch and each side's buy type.
+- Events: new `clutch_started` and `clutch_ended` (`player`, `opponents`, `won`) when one player is left against 1 to 5 opponents.
+- Events: new `bomb_begin_plant` and `bomb_begin_defuse` (`site`, `has_kit`, `bomb_time_remaining`) and `round_mvp`.
+- Events: `freezetime_end` now carries each player's `equipment_value`, each side's total (`ct_equipment_value`, `t_equipment_value`) and buy type (`ct_buy_type`, `t_buy_type`: `pistol`, `eco`, `force` or `full`).
 - Practice: saving a lineup (`.savenade`, `.save`) now also says how to delete it: `.delnade <name>`, or **Delete a lineup** in `.nades`. Nothing on screen told a player the delete command.
 - Practice: `.nades` has a **Delete a lineup** entry: it lists your own lineups on the map and deletes the one you pick after a yes/no. Lineups in the shared library are not listed (`.libremove`).
 - Practice: `.delsmoke`, `.deletesmoke`, `.dellineup`, `.deletelineup` and `.delnades` do the same as `.delnade`.

@@ -4,6 +4,10 @@ A short summary of each release. The [full changelog](changelog.md) has the deta
 
 ## 1.0.31 <small>December 5, 2026</small>
 
+- **New:** Events: `round_end` and `map_result` player stats also carry `adr`, `rating`, `hs_percent`, `kast_percent`, clutch attempts, `traded_deaths`, `accuracy`, `he_damage`, `fire_damage`, `enemy_blind_time` and `grenades_thrown`.
+- **New:** Events: `round_stats` after every round with each player's kills, damage, trades and opening duel, the round's clutch and each side's buy type.
+- **New:** Events: `clutch_started`, `clutch_ended`, `bomb_begin_plant`, `bomb_begin_defuse` and `round_mvp`.
+- **New:** Events: `freezetime_end` carries equipment values and each side's buy type (`pistol`, `eco`, `force`, `full`).
 - **New:** Practice: `.nades` has a **Delete a lineup** entry that lists your own lineups and deletes the one you pick.
 - **New:** `matchzy_ready_short_start_loaded` (default `false`): with `true`, a 4v5 or 4v4 in a loaded match with listed players starts by itself. When a team is one player short and everyone on the server is ready, a 20 second countdown starts the match, without `.forceready` or an admin.
 - **New:** `get5_status` reports `round_time` (milliseconds since the freeze time ended) while the match is live. It was always `null`.
