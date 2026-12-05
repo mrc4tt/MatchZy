@@ -2,7 +2,7 @@
 
 A short summary of each release. The [full changelog](changelog.md) has the details and background for every change.
 
-## 1.0.31 <small>December 1, 2026</small>
+## 1.0.31 <small>December 5, 2026</small>
 
 - **New:** Practice: `.nades` has a **Delete a lineup** entry that lists your own lineups and deletes the one you pick.
 - **New:** `matchzy_ready_short_start_loaded` (default `false`): with `true`, a 4v5 or 4v4 in a loaded match with listed players starts by itself. When a team is one player short and everyone on the server is ready, a 20 second countdown starts the match, without `.forceready` or an admin.
@@ -12,6 +12,9 @@ A short summary of each release. The [full changelog](changelog.md) has the deta
 - **Changed:** Practice: saving a lineup also says how to delete it (`.delnade <name>`).
 - **Fixed:** Grenades thrown in a `.stratslot` take were not recorded, so the bot did not throw them. Record the slot again.
 - **Fixed:** `.stratslot` and `.strat` did nothing on upstream CounterStrikeSharp (an error in the server console instead of a reply).
+- **Fixed:** Practice: a new player could get the `.last` / `.back` throws, saved positions and `.timer` of a player who had left.
+- **Fixed:** Practice: a server crash while a lineup was being saved could empty `savednades.json`.
+- **Fixed:** `matchzy_validate_match` gave no reply for a `maplist` that is not a list.
 - **Fixed:** The two teams' map scores were swapped in `map_result` and `get5_status` when a map ended on a round that swaps sides.
 - **Changed:** Practice: lineup, bot position and spawn chat commands typed outside practice mode now say that practice mode is not active.
 - **Changed:** Practice: "not found" replies name the command that lists the names (`.listnades`, `.listbp`, `.liststrat`, `.liblist`).

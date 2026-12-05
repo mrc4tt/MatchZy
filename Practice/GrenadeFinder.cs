@@ -1194,7 +1194,17 @@ namespace MatchZy
                 finderJob = null;
             }
             if (finderTracks.Count > 0)
-                TickFinderTracks();
+            {
+                try
+                {
+                    TickFinderTracks();
+                }
+                catch (Exception e)
+                {
+                    Log($"[Finder] track tick failed: {e}");
+                    finderTracks.Clear();
+                }
+            }
             var job = finderJob;
             if (job == null)
                 return;
@@ -2328,10 +2338,16 @@ namespace MatchZy
                 return new GrenadeSimLogic.Fuse(FinderFuseSeconds(type), 0f);
             if (type != "molotov")
                 return default;
-            float slope = ConVar.Find("weapon_molotov_maxdetonateslope")?.GetPrimitiveValue<float>() ?? 30f;
-            float air = ConVar.Find("molotov_throw_detonate_time")?.GetPrimitiveValue<float>() ?? 2f;
+            // Looked up once: this runs for every simulated throw of a search.
+            _molotovSlopeCvar ??= ConVar.Find("weapon_molotov_maxdetonateslope");
+            _molotovAirCvar ??= ConVar.Find("molotov_throw_detonate_time");
+            float slope = _molotovSlopeCvar?.GetPrimitiveValue<float>() ?? 30f;
+            float air = _molotovAirCvar?.GetPrimitiveValue<float>() ?? 2f;
             return new GrenadeSimLogic.Fuse(air, MathF.Cos(slope * MathF.PI / 180f));
         }
+
+        private static ConVar? _molotovSlopeCvar;
+        private static ConVar? _molotovAirCvar;
 
         // The grenade in the player's hand as a finder type; null when they hold something else.
         private static string? FinderHeldType(CCSPlayerController player) =>

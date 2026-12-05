@@ -84,7 +84,11 @@ namespace MatchZy
         private void ShowDamageInfo()
         {
             if (!enableDamageReport.Value)
+            {
+                // Still filled on every hit: without this it grew for as long as the server ran.
+                playerDamageInfo.Clear();
                 return;
+            }
             try
             {
                 HashSet<(int, int)> processedPairs = new HashSet<(int, int)>();

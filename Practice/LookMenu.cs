@@ -390,7 +390,7 @@ namespace MatchZy
                         continue;
                     if (!change(slots, entry))
                         return;
-                    File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(all, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+                    WriteTextAtomic(path, System.Text.Json.JsonSerializer.Serialize(all, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
                     RefreshNadeMarkersIfActive(player);
                     return;
                 }

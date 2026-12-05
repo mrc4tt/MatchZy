@@ -4,8 +4,14 @@ Based on [MatchZy](https://github.com/shobhit-pathak/MatchZy) by Shobhit Pathak,
 
 # 1.0.31
 
-#### December 1, 2026
+#### December 5, 2026
 
+- Practice: a player who joined after another one left could get the leaver's `.last` / `.back` throws, saved positions (`.loadpos`) and `.timer`. That state is kept per user id, which the server hands out again, and it was not cleared when a player disconnected.
+- A match config with a `maplist` that is not a list made `matchzy_validate_match` (and loading the match) fail with an error in the server log and no reply. It now answers that `maplist` is wrong.
+- Practice: the lineup files (`savednades.json`, `grenadelibrary.json`) are written to a temporary file that then replaces the old one. A server that crashed or was killed while a lineup was being saved could leave the file empty, and every saved lineup was lost.
+- Events: with more than 10000 events waiting for a receiver that does not answer, only the result events (`series_start`, `going_live`, `map_result`, `series_end`, `demo_upload_ended`, `server_shutdown`) are still queued. Match events had no limit, so a receiver that was down for hours made the queue grow for as long.
+- Removed the debug command `matchzy_debug_usermessages`.
+- Stability and performance pass: the practice spawn handler, the grenade finder's throw tracking and menu opening no longer let an error escape into the server frame, the ready phase no longer respawns a player who is still loading in, the damage report data is cleared every round with `matchzy_enable_damage_report false`, `.throwsync` stops after 30 simulated flights, and the practice buy zone fix, the spectator coach camera and the grenade finder do less work per tick.
 - Practice: saving a lineup (`.savenade`, `.save`) now also says how to delete it: `.delnade <name>`, or **Delete a lineup** in `.nades`. Nothing on screen told a player the delete command.
 - Practice: `.nades` has a **Delete a lineup** entry: it lists your own lineups on the map and deletes the one you pick after a yes/no. Lineups in the shared library are not listed (`.libremove`).
 - Practice: `.delsmoke`, `.deletesmoke`, `.dellineup`, `.deletelineup` and `.delnades` do the same as `.delnade`.

@@ -39,6 +39,11 @@ namespace MatchZy
         // say: an unbounded single-reader channel throws NotSupportedException from Reader.Count.
         private int _eventQueueDepth;
         private int _liveEventsDroppedQueueFull;
+        // Last line of defence for memory: a receiver that is down for hours while match events
+        // keep coming. Past this many waiting events only the ones a panel needs for a result
+        // (DeliveryLoggedEvents) are still queued.
+        private const int MaxQueuedEvents = 10000;
+        private int _eventsDroppedQueueFull;
 
         private Task EnqueueEvent(MatchZyEvent @event, RemoteLogTarget target, long matchId)
         {
@@ -46,6 +51,12 @@ namespace MatchZy
             if (System.Threading.Volatile.Read(ref _eventQueueDepth) >= MaxQueuedEventsBeforeLiveDrop && IsHighVolumeLiveEvent(@event))
             {
                 System.Threading.Interlocked.Increment(ref _liveEventsDroppedQueueFull);
+                sent.TrySetResult();
+                return sent.Task;
+            }
+            if (System.Threading.Volatile.Read(ref _eventQueueDepth) >= MaxQueuedEvents && !DeliveryLoggedEvents.Contains(@event.EventName))
+            {
+                System.Threading.Interlocked.Increment(ref _eventsDroppedQueueFull);
                 sent.TrySetResult();
                 return sent.Task;
             }
@@ -122,6 +133,9 @@ namespace MatchZy
                         int queueFullDrops = System.Threading.Interlocked.Exchange(ref _liveEventsDroppedQueueFull, 0);
                         if (queueFullDrops > 0)
                             Log($"[SendEventAsync] Remote log is too slow: {queueFullDrops} live event(s) dropped with {MaxQueuedEventsBeforeLiveDrop}+ events waiting (match events are still sent).");
+                        int hardCapDrops = System.Threading.Interlocked.Exchange(ref _eventsDroppedQueueFull, 0);
+                        if (hardCapDrops > 0)
+                            Log($"[SendEventAsync] Remote log is not keeping up: {hardCapDrops} event(s) dropped with {MaxQueuedEvents}+ events waiting (result events are still sent).");
                         bool live = IsHighVolumeLiveEvent(item.Event);
                         if (live && DateTime.UtcNow < _dropLiveEventsUntil)
                         {

@@ -344,7 +344,7 @@ namespace MatchZy
                 mine[name]["NadeVel"] = LineupFormat.Format(release.Velocity.X, release.Velocity.Y, release.Velocity.Z);
                 mine[name]["ViewHeight"] = plan.EyeHeight.ToString("0.###", CultureInfo.InvariantCulture);
                 mine[name]["FlightTime"] = plan.FlightTime.ToString("0.##", CultureInfo.InvariantCulture);
-                File.WriteAllText(path, JsonSerializer.Serialize(all, new JsonSerializerOptions { WriteIndented = true }));
+                WriteTextAtomic(path, JsonSerializer.Serialize(all, new JsonSerializerOptions { WriteIndented = true }));
                 RefreshNadeMarkersIfActive(player);
                 FinderLog($"[Finder] saved lineup {name} on {map}");
                 PrintToPlayerChat(player, Localizer.ForPlayer(player, "matchzy.pp.track.saved", name));

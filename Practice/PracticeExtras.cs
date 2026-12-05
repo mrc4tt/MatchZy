@@ -52,8 +52,12 @@ namespace MatchZy
             }
             menuBuyZoneSlots.Clear();
             buyZoneSuppressed = true;
-            foreach (var player in Utilities.GetPlayers())
+            // Slot loop rather than Utilities.GetPlayers(): that allocates a list, and this runs
+            // every tick in practice.
+            int maxPlayers = Server.MaxPlayers;
+            for (int slot = 0; slot < maxPlayers; slot++)
             {
+                var player = Utilities.GetPlayerFromSlot(slot);
                 if (player == null || !player.IsValid || player.IsBot)
                     continue;
                 var pawn = player.PlayerPawn?.Value;
