@@ -553,6 +553,20 @@ public class FreezetimeEndLiveEvent : MatchZyMapEvent
     [JsonPropertyName("players")]
     public List<LivePlayerInfo>? Players { get; init; }
 
+    // Equipment value of each side and the buy type derived from it ("pistol", "eco", "force",
+    // "full"; null for a side without players).
+    [JsonPropertyName("ct_equipment_value")]
+    public int CtEquipmentValue { get; init; }
+
+    [JsonPropertyName("t_equipment_value")]
+    public int TEquipmentValue { get; init; }
+
+    [JsonPropertyName("ct_buy_type")]
+    public string? CtBuyType { get; init; }
+
+    [JsonPropertyName("t_buy_type")]
+    public string? TBuyType { get; init; }
+
     public FreezetimeEndLiveEvent()
         : base("freezetime_end") { }
 }
@@ -582,6 +596,9 @@ public class LivePlayerInfo
 
     [JsonPropertyName("money")]
     public int Money { get; init; }
+
+    [JsonPropertyName("equipment_value")]
+    public int EquipmentValue { get; init; }
 }
 
 public class PlayerHurtLiveEvent : MatchZyMapEvent

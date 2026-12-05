@@ -141,6 +141,82 @@ public class PlayerStats
 
     [JsonPropertyName("mvp")]
     public int Mvps { get; set; }
+
+    // ---- MatchZy extras (not in Get5's stats object) ----
+
+    // Clutch situations entered; the "1vN" fields above are the ones won.
+    [JsonPropertyName("1v1_attempts")]
+    public int OneV1Attempts { get; set; }
+
+    [JsonPropertyName("1v2_attempts")]
+    public int OneV2Attempts { get; set; }
+
+    [JsonPropertyName("1v3_attempts")]
+    public int OneV3Attempts { get; set; }
+
+    [JsonPropertyName("1v4_attempts")]
+    public int OneV4Attempts { get; set; }
+
+    [JsonPropertyName("1v5_attempts")]
+    public int OneV5Attempts { get; set; }
+
+    // Deaths a teammate avenged within the trade window.
+    [JsonPropertyName("traded_deaths")]
+    public int TradedDeaths { get; set; }
+
+    [JsonPropertyName("rounds_survived")]
+    public int RoundsSurvived { get; set; }
+
+    [JsonPropertyName("adr")]
+    public double Adr { get; set; }
+
+    [JsonPropertyName("hs_percent")]
+    public double HsPercent { get; set; }
+
+    // "kast" above is the number of rounds; this is the percentage of the player's rounds.
+    [JsonPropertyName("kast_percent")]
+    public double KastPercent { get; set; }
+
+    [JsonPropertyName("rating")]
+    public double Rating { get; set; }
+
+    [JsonPropertyName("shots_fired")]
+    public int ShotsFired { get; set; }
+
+    [JsonPropertyName("shots_on_target")]
+    public int ShotsOnTarget { get; set; }
+
+    [JsonPropertyName("accuracy")]
+    public double Accuracy { get; set; }
+
+    [JsonPropertyName("he_damage")]
+    public int HeDamage { get; set; }
+
+    [JsonPropertyName("fire_damage")]
+    public int FireDamage { get; set; }
+
+    // Seconds enemies were blinded by the player's flashbangs.
+    [JsonPropertyName("enemy_blind_time")]
+    public double EnemyBlindTime { get; set; }
+
+    [JsonPropertyName("grenades_thrown")]
+    public Dictionary<string, int> GrenadesThrown { get; set; } = new();
+
+    // The engine's own match counters, as the scoreboard code keeps them.
+    [JsonPropertyName("equipment_value")]
+    public int EquipmentValue { get; set; }
+
+    [JsonPropertyName("money_saved")]
+    public int MoneySaved { get; set; }
+
+    [JsonPropertyName("cash_earned")]
+    public int CashEarned { get; set; }
+
+    [JsonPropertyName("kill_reward")]
+    public int KillReward { get; set; }
+
+    [JsonPropertyName("live_time")]
+    public int LiveTime { get; set; }
 }
 
 public class MatchZyTeamWrapper

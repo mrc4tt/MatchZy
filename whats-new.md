@@ -2,8 +2,12 @@
 
 A short summary of each release. The [full changelog](changelog.md) has the details and background for every change.
 
-## 1.0.31 <small>December 1, 2026</small>
+## 1.0.31 <small>December 5, 2026</small>
 
+- **New:** Events: `round_end` and `map_result` player stats also carry `adr`, `rating`, `hs_percent`, `kast_percent`, clutch attempts, `traded_deaths`, `accuracy`, `he_damage`, `fire_damage`, `enemy_blind_time` and `grenades_thrown`.
+- **New:** Events: `round_stats` after every round with each player's kills, damage, trades and opening duel, the round's clutch and each side's buy type.
+- **New:** Events: `clutch_started`, `clutch_ended`, `bomb_begin_plant`, `bomb_begin_defuse` and `round_mvp`.
+- **New:** Events: `freezetime_end` carries equipment values and each side's buy type (`pistol`, `eco`, `force`, `full`).
 - **New:** Practice: `.nades` has a **Delete a lineup** entry that lists your own lineups and deletes the one you pick.
 - **New:** `matchzy_ready_short_start_loaded` (default `false`): with `true`, a 4v5 or 4v4 in a loaded match with listed players starts by itself. When a team is one player short and everyone on the server is ready, a 20 second countdown starts the match, without `.forceready` or an admin.
 - **New:** `get5_status` reports `round_time` (milliseconds since the freeze time ended) while the match is live. It was always `null`.
@@ -15,6 +19,24 @@ A short summary of each release. The [full changelog](changelog.md) has the deta
 - **Fixed:** The two teams' map scores were swapped in `map_result` and `get5_status` when a map ended on a round that swaps sides.
 - **Changed:** Practice: lineup, bot position and spawn chat commands typed outside practice mode now say that practice mode is not active.
 - **Changed:** Practice: "not found" replies name the command that lists the names (`.listnades`, `.listbp`, `.liststrat`, `.liblist`).
+- **New:** `matchzy_loadbackup_url` (also `get5_loadbackup_url`): downloads a round backup from a panel and restores it. G5API uses it.
+- **New:** `get5_status` lists each team's `players` with their own `ready` state, and reports `matchzy_version`.
+- **Fixed:** G5API: round restore from the panel found no backups (`matchzy_listbackups` over RCON prints the file name first again), and a forfeit (`css_endmatch team1|team2`) now ends the series with that winner.
+- **Changed:** Events: `map_picked` for the decider map has `team` `none` instead of `team1`.
+- **Fixed:** Veto: the veto captain of a loaded match is the first player in the team's `players` list who is on the server (panels list the captain first), not the first one who connected. A team can also set `"captain": "<steamid64>"` in the match config.
+- **New:** `matchzy_remote_backup_content_type` (default `application/json`): set `application/octet-stream` so G5API stores the round backups.
+- **Changed:** Events (`get5` format): a cancelled match also sends `series_end` with no winner, before `match_cancelled`.
+- **New:** Events: `is_bot` on the players of `round_end` and `map_result`.
+- **New:** `get5_status` reports `last_match_load` (why a match config was not loaded), each player's `userid` and each team's `missing_players`.
+- **New:** `matchzy_kick <steam64> [reason]` for panels (console and RCON only).
+- **New:** `get5_status` shows the veto: pending step, maps left, picked maps, captains.
+- **New:** `veto_started` event; veto events name the captain and the `source` of the step.
+- **New:** `matchzy_veto <team1|team2> <ban|pick|side> <map|ct|t>`: a panel can take veto steps over RCON.
+- **New:** Match config: `match_title` is shown in game.
+- **New:** Match config: team `series_score` continues a series with a fixed map list at that score.
+- **Changed:** Round backup uploads are retried up to three times.
+- **Fixed:** Practice: `.shownades` did not show your own lineups when another player had turned the marks on first (also right after `.savenade`). Players with the marks on now see each other's lineups.
+- **New:** Practice: `.sharenades` (admins) moves every player's private lineups on the map to the shared group everyone sees; `.sharenades all` for all maps.
 
 ## 1.0.30 <small>November 25, 2026</small>
 

@@ -1415,7 +1415,7 @@ namespace MatchZy
                     var attacker = @event.Attacker;
                     var assister = @event.Assister;
 
-                    OnAdvancedStatsPlayerDeath(victim, attacker, assister, @event.Weapon ?? "", @event.Assistedflash);
+                    OnAdvancedStatsPlayerDeath(victim, attacker, assister, @event.Weapon ?? "", @event.Assistedflash, @event.Headshot);
 
                     return HookResult.Continue;
                 }
@@ -1436,6 +1436,31 @@ namespace MatchZy
             RegisterEventHandler<EventPlayerBlind>((@event, info) =>
             {
                 OnAdvancedStatsPlayerBlind(@event.Userid, @event.Attacker, @event.BlindDuration);
+                return HookResult.Continue;
+            });
+            // Advanced stats: damage per round, HE and fire damage, grenades thrown.
+            RegisterEventHandler<EventPlayerHurt>((@event, info) =>
+            {
+                try
+                {
+                    OnAdvancedStatsPlayerHurt(@event.Userid, @event.Attacker, @event.Weapon ?? "", @event.DmgHealth, @event.Health);
+                }
+                catch (Exception e)
+                {
+                    Log($"[EventPlayerHurt FATAL] {e.Message}");
+                }
+                return HookResult.Continue;
+            });
+            RegisterEventHandler<EventGrenadeThrown>((@event, info) =>
+            {
+                try
+                {
+                    OnAdvancedStatsGrenadeThrown(@event.Userid, @event.Weapon ?? "");
+                }
+                catch (Exception e)
+                {
+                    Log($"[EventGrenadeThrown FATAL] {e.Message}");
+                }
                 return HookResult.Continue;
             });
 
@@ -1642,6 +1667,10 @@ namespace MatchZy
 
                     int ctAlive = 0,
                         tAlive = 0;
+                    int ctPlayers = 0,
+                        tPlayers = 0,
+                        ctEquipment = 0,
+                        tEquipment = 0;
                     var players = new List<LivePlayerInfo>();
                     var get5Players = new List<Get5FreezetimePlayer>();
 
@@ -1675,6 +1704,18 @@ namespace MatchZy
                                 tAlive++;
                         }
 
+                        int equipmentValue = alive ? pawn.CurrentEquipmentValue : 0;
+                        if (side == "CT")
+                        {
+                            ctPlayers++;
+                            ctEquipment += equipmentValue;
+                        }
+                        else
+                        {
+                            tPlayers++;
+                            tEquipment += equipmentValue;
+                        }
+
                         if (UseGet5Events)
                         {
                             int userId = p.UserId ?? 0;
@@ -1690,6 +1731,7 @@ namespace MatchZy
                                 HasHelmet = csItemServices?.HasHelmet == true,
                                 HasDefuser = csItemServices?.HasDefuser == true,
                                 Money = p.InGameMoneyServices?.Account ?? 0,
+                                EquipmentValue = equipmentValue,
                             });
                             continue;
                         }
@@ -1708,9 +1750,16 @@ namespace MatchZy
                                 HasHelmet = csItemServices?.HasHelmet == true,
                                 HasDefuser = csItemServices?.HasDefuser == true,
                                 Money = p.InGameMoneyServices?.Account ?? 0,
+                                EquipmentValue = equipmentValue,
                             }
                         );
                     }
+
+                    bool pistolRound = StatsMathLogic.IsPistolRound(GetRoundNumer(), ConVar.Find("mp_maxrounds")?.GetPrimitiveValue<int>() ?? 0);
+                    roundCtEquipmentValue = ctEquipment;
+                    roundTEquipmentValue = tEquipment;
+                    roundCtBuyType = StatsMathLogic.BuyType(ctEquipment, ctPlayers, pistolRound);
+                    roundTBuyType = StatsMathLogic.BuyType(tEquipment, tPlayers, pistolRound);
 
                     if (UseGet5Events)
                     {
@@ -1722,6 +1771,10 @@ namespace MatchZy
                             CtAlive = ctAlive,
                             TAlive = tAlive,
                             Players = get5Players,
+                            CtEquipmentValue = ctEquipment,
+                            TEquipmentValue = tEquipment,
+                            CtBuyType = roundCtBuyType,
+                            TBuyType = roundTBuyType,
                         });
                         return HookResult.Continue;
                     }
@@ -1734,6 +1787,10 @@ namespace MatchZy
                         CtAlive = ctAlive,
                         TAlive = tAlive,
                         Players = players,
+                        CtEquipmentValue = ctEquipment,
+                        TEquipmentValue = tEquipment,
+                        CtBuyType = roundCtBuyType,
+                        TBuyType = roundTBuyType,
                     };
 
                     PublishEvent(freezeEndEvent);
@@ -1777,6 +1834,7 @@ namespace MatchZy
             );
 
             RegisterLiveUtilityEvents();
+            RegisterStatsLiveEvents();
             RegisterPlayerSayListeners();
             StartForfeitMonitor();
             StartEmptyShutdownMonitor();
