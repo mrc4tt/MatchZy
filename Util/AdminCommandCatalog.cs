@@ -73,6 +73,7 @@ namespace MatchZy
             new("Coach", ".coachtest", "Place yourself as coach", "css_coachtest", PermMapOrPrac),
             new("Coach", ".savecoachspawn / .clearcoachspawns / .listcoachspawns / .showcoachspawns", "Coach spawn spots", "css_savecoachspawn", PermConfig),
             new("Nades", ".libadd <name>", "Add a lineup to the global grenade library", "css_libadd", PermConfig),
+            new("Nades", ".sharenades [all]", "Move every player's private lineups (this map, or all maps) to the shared group", "css_sharenades", PermConfig),
             new("Nades", ".libremove <name>", "Remove a lineup from the global grenade library", "css_libremove", PermConfig),
         };
 

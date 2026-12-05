@@ -358,6 +358,8 @@
     "matchzy.gl.packnotfound": "{green}[GrenadeLib]{default} Ingen delad lineup {green}{0}{default} på denna karta. {green}.liblist{default} visar namnen.",
     "matchzy.gl.packempty": "{green}[GrenadeLib]{default} Det delade biblioteket har inga lineups för denna karta.",
     "matchzy.gl.packcount": "{green}[GrenadeLib]{default} Delat bibliotek ({green}{0}{default} lineups):",
+    "matchzy.gl.shared": "{green}[GrenadeLib]{default} {green}{0}{default} privata lineups är nu delade: alla spelare ser dem.",
+    "matchzy.gl.sharednone": "{green}[GrenadeLib]{default} Det finns inga privata lineups att dela.",
     "matchzy.coach.matchonly": "Coach-kommandot kan bara användas i matchläge!",
     "matchzy.coach.disabled": "Coachning är inaktiverad på denna server.",
     "matchzy.coach.notinliveround": "Du kan bara bli coach under uppvärmning eller freezetime.",

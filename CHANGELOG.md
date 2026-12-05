@@ -6,6 +6,11 @@ Based on [MatchZy](https://github.com/shobhit-pathak/MatchZy) by Shobhit Pathak,
 
 #### December 5, 2026
 
+- Events: the player stats of `round_end` and `map_result` now also carry `adr`, `hs_percent`, `kast_percent`, `rating`, the clutch attempts (`1v1_attempts` to `1v5_attempts`, next to the wins in `1v1` to `1v5`), `traded_deaths`, `rounds_survived`, `shots_fired`, `shots_on_target`, `accuracy`, `he_damage`, `fire_damage`, `enemy_blind_time`, `grenades_thrown` (per grenade type) and the engine's `equipment_value`, `money_saved`, `cash_earned`, `kill_reward` and `live_time`. A website or Discord bot had to wait for the stats JSON file for rating and ADR and could not work out a clutch or accuracy percentage at all. The existing fields are unchanged.
+- Events: new `round_stats`, sent right after `round_end`, with what each player did in that round (`kills`, `headshots`, `assists`, `damage`, `survived`, `traded`, `trade_kills`, `opening_kill`, `opening_death`, `kast`), the round's clutch and each side's buy type.
+- Events: new `clutch_started` and `clutch_ended` (`player`, `opponents`, `won`) when one player is left against 1 to 5 opponents.
+- Events: new `bomb_begin_plant` and `bomb_begin_defuse` (`site`, `has_kit`, `bomb_time_remaining`) and `round_mvp`.
+- Events: `freezetime_end` now carries each player's `equipment_value`, each side's total (`ct_equipment_value`, `t_equipment_value`) and buy type (`ct_buy_type`, `t_buy_type`: `pistol`, `eco`, `force` or `full`).
 - Practice: saving a lineup (`.savenade`, `.save`) now also says how to delete it: `.delnade <name>`, or **Delete a lineup** in `.nades`. Nothing on screen told a player the delete command.
 - Practice: `.nades` has a **Delete a lineup** entry: it lists your own lineups on the map and deletes the one you pick after a yes/no. Lineups in the shared library are not listed (`.libremove`).
 - Practice: `.delsmoke`, `.deletesmoke`, `.dellineup`, `.deletelineup` and `.delnades` do the same as `.delnade`.
@@ -35,6 +40,8 @@ Based on [MatchZy](https://github.com/shobhit-pathak/MatchZy) by Shobhit Pathak,
 - Match config: a team's `series_score` (Get5) is read. A panel that loads a series again in the middle (server crash, moved to another server) continues with the next map of the list at that score, instead of starting at 0-0 on map 1. Only for a fixed map list (`skip_veto`, or as many maps as `num_maps`): with a veto the maps already played are not known, the score is ignored with a line in the log, and a round backup (`matchzy_loadbackup`) is the way to continue. A score that leaves no map to play is ignored too.
 - Match config: `match_title` is now shown in the spectator HUD (`mp_teammatchstat_txt`, with `{MAPNUMBER}` and `{MAXMAPS}` filled in) and cleared when the match ends.
 - Round backup uploads (`matchzy_remote_backup_url`) are retried up to three times on a network error, a timeout or HTTP 5xx/408/429. One failed upload left a hole in the panel's backup list.
+- Practice: fixed `.shownades` not showing a player's own lineups when another player had turned the marks on first. The marks are one set for the server and were built from the lineups of the first player who asked, so a second player saw that player's lineups and not their own, also right after `.savenade`; and one player's save or delete took the other viewers' own marks away. The set now holds the lineups of every player who has the marks on (plus the shared ones), and is rebuilt when a player turns them on or off. Players with the marks on therefore see each other's lineups.
+- Practice: new `.sharenades` (Config admins): moves every player's private lineups on the current map to the shared group that all players see, `.sharenades all` for every map. For a server where lineups were saved per player (`matchzy_save_nades_as_global_enabled false`, the default) and are wanted by the whole team, also those of players who no longer play there. A shared lineup of the same name at another spot is kept; the moved one gets `<name>_2`. To save new lineups as shared from the start, set `matchzy_save_nades_as_global_enabled true` or type `.globalnades`.
 
 # 1.0.30
 

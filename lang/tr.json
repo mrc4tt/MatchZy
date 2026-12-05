@@ -358,6 +358,8 @@
     "matchzy.gl.packnotfound": "{green}[GrenadeLib]{default} Bu haritada {green}{0}{default} adında ortak lineup yok. {green}.liblist{default} isimleri gösterir.",
     "matchzy.gl.packempty": "{green}[GrenadeLib]{default} Ortak kütüphanede bu harita için lineup yok.",
     "matchzy.gl.packcount": "{green}[GrenadeLib]{default} Ortak kütüphane ({green}{0}{default} lineup):",
+    "matchzy.gl.shared": "{green}[GrenadeLib]{default} {green}{0}{default} özel lineup artık ortak: tüm oyuncular görebilir.",
+    "matchzy.gl.sharednone": "{green}[GrenadeLib]{default} Paylaşılacak özel lineup yok.",
     "matchzy.coach.matchonly": "Coach komutu sadece maç modunda kullanılabilir!",
     "matchzy.coach.disabled": "Bu sunucuda koçluk kapalı.",
     "matchzy.coach.notinliveround": "Sadece ısınma veya freeze time sırasında koç olabilirsin.",
