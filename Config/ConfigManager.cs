@@ -196,6 +196,10 @@ namespace MatchZy
             // Create matchzymaps.cfg separately with default map rotation
             CreateMapRotationFile();
 
+            // Before WriteReferenceDefaults: the reference copies still on disk are the previous
+            // version's defaults, the baseline of the mode cfg merge.
+            MergeModeCfgDefaults(configs);
+
             WriteReferenceDefaults();
         }
 
@@ -212,14 +216,15 @@ This folder holds the default config files of the MatchZy version that is
 currently installed. MatchZy rewrites it every time the plugin loads, so it
 always matches the running version.
 
-  - Nothing in this folder is executed or read by MatchZy.
+  - Nothing in this folder is executed. MatchZy reads it once on load, before
+    rewriting it, to see which defaults a new version changed (see below).
   - Do NOT edit files here. Your changes are overwritten on the next load.
     Edit the files one folder up instead (the folder that contains this
     "defaults" folder).
 
 What it is for
 --------------
-Your own config files are never overwritten by an update. When a release
+Your own config files are never replaced by an update. When a release
 changes a default (the changelog says which file and which setting), compare
 your file with the copy in this folder and copy over the lines you want.
 
@@ -242,6 +247,17 @@ warmup.cfg, so its values win. MatchZy never creates or changes these files.
 Works for warmup, knife, live, live_wingman, live_rush, live_1v1, scrim, hill,
 prac, dryrun and sleep. Settings from a loaded match config's "cvars" block
 still apply on top.
+
+Mode cfgs after an update
+-------------------------
+When a new version changes a default in a mode cfg (warmup.cfg, live.cfg,
+prac.cfg, ...), MatchZy changes that one line in your file, but only when your
+file still has the old default. A value you changed is left alone, and so is a
+setting you removed or commented out. Settings that are new in the version are
+added at the bottom under a "// --- Added by MatchZy update ---" header.
+Your file as it was is saved next to it as <name>.cfg.bak, and every change is
+written to the server console. Turn this off with "matchzy_cfg_auto_update
+false" in config.cfg. Values in an _override file are never touched.
 
 config.cfg
 ----------
@@ -331,6 +347,75 @@ to compare with.
             if (File.Exists(path) && File.ReadAllText(path) == content)
                 return;
             File.WriteAllText(path, content);
+        }
+
+        public const string ModeCfgAutoUpdateCvar = "matchzy_cfg_auto_update";
+
+        // The convar is not readable yet (config.cfg runs after Load), so its line is read from
+        // the file. On unless the file turns it off.
+        private bool ModeCfgAutoUpdateEnabled()
+        {
+            string filePath = Path.Combine(ServerPath, ConfigFiles.Paths.Config);
+            if (!File.Exists(filePath))
+                return true;
+            foreach (string rawLine in File.ReadAllLines(filePath))
+            {
+                string[] tokens = rawLine.Trim().Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                if (tokens.Length < 2 || !tokens[0].Equals(ModeCfgAutoUpdateCvar, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                string value = tokens[1].Trim('"');
+                return !(value == "0" || value.Equals("false", StringComparison.OrdinalIgnoreCase));
+            }
+            return true;
+        }
+
+        // Carries changed and new defaults of the mode cfgs (prac.cfg, live.cfg ...) into the
+        // server's own files. The merge is ModeCfgMerge.Merge (Logic/, unit tested): three-way
+        // against the reference copy the previous version left in defaults/, so a value the admin
+        // changed stays. The file as it was is kept next to it as <name>.bak.
+        private void MergeModeCfgDefaults(Dictionary<string, string> defaults)
+        {
+            try
+            {
+                if (!ModeCfgAutoUpdateEnabled())
+                    return;
+                foreach (var (fileName, newDefault) in defaults)
+                {
+                    if (fileName == ConfigFiles.Paths.Config)
+                        continue;
+                    try
+                    {
+                        string filePath = Path.Combine(ServerPath, fileName);
+                        string previousPath = Path.Combine(ServerPath, DefaultsFolderName, fileName);
+                        if (!File.Exists(filePath) || !File.Exists(previousPath))
+                            continue;
+
+                        string existing = File.ReadAllText(filePath);
+                        var result = ModeCfgMerge.Merge(existing, File.ReadAllText(previousPath), newDefault);
+                        if (result.NewContent == null)
+                            continue;
+
+                        File.WriteAllText(filePath + ".bak", existing);
+                        string tmp = filePath + ".tmp";
+                        File.WriteAllText(tmp, result.NewContent);
+                        File.Move(tmp, filePath, overwrite: true);
+
+                        foreach (var change in result.Updated)
+                            Console.WriteLine($"[MatchZy] {fileName}: {change.Name} {change.OldValue} -> {change.NewValue} (new default; your file still had the old default).");
+                        foreach (var change in result.Appended)
+                            Console.WriteLine($"[MatchZy] {fileName}: added {change.Name} {change.NewValue} (new setting).");
+                        Console.WriteLine($"[MatchZy] {fileName} updated, the previous file is {fileName}.bak. Turn this off with {ModeCfgAutoUpdateCvar} false in {ConfigFiles.Paths.Config}.");
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"[MatchZy] Error updating {fileName}: {ex.Message}");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[MatchZy] Error updating the mode cfgs: {ex.Message}");
+            }
         }
 
         // The merge itself is ConfigCfgMerge.Merge (Logic/, unit tested); this only does the file I/O.
