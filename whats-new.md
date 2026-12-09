@@ -4,12 +4,14 @@ A short summary of each release. The [full changelog](changelog.md) has the deta
 
 ## 1.0.31 <small>December 9, 2026</small>
 
+- **New:** `matchzy_cfg_auto_update` (default `true`): after an update, changed and new defaults of the mode cfgs (`live.cfg`, `prac.cfg`, `warmup.cfg` ...) are carried into your own files. Only lines that still have the old default change; your file is kept as `<name>.cfg.bak`.
+- **New:** Practice: `.sharenades` (admins) moves every player's private lineups on the map to the shared group everyone sees; `.sharenades all` for all maps.
+- **New:** `matchzy_veto <team1|team2> <ban|pick|side> <map|ct|t>`: a panel can take veto steps over RCON.
 - **New:** Events: `round_end` and `map_result` player stats also carry `adr`, `rating`, `hs_percent`, `kast_percent`, clutch attempts, `traded_deaths`, `accuracy`, `he_damage`, `fire_damage`, `enemy_blind_time` and `grenades_thrown`.
 - **New:** Events: `round_stats` after every round with each player's kills, damage, trades and opening duel, the round's clutch and each side's buy type.
 - **New:** Events: `clutch_started`, `clutch_ended`, `bomb_begin_plant`, `bomb_begin_defuse` and `round_mvp`.
 - **New:** Events: `freezetime_end` carries equipment values and each side's buy type (`pistol`, `eco`, `force`, `full`).
 - **New:** Practice: `.nades` has a **Delete a lineup** entry that lists your own lineups and deletes the one you pick.
-- **New:** `matchzy_cfg_auto_update` (default `true`): after an update, changed and new defaults of the mode cfgs (`live.cfg`, `prac.cfg`, `warmup.cfg` ...) are carried into your own files. Only lines that still have the old default change; your file is kept as `<name>.cfg.bak`.
 - **New:** `matchzy_addcoach <steam64> <team1|team2>` (alias `get5_addcoach`) adds a coach to a team of the loaded match from the console or a panel. `matchzy_removeplayer` removes them again.
 - **New:** Practice: `matchzy_practice_grenade_preview_default` (default `false`): with `true`, the grenade preview camera is on for every player when practice starts. `.cam` / `.preview` / `.pip` still toggle it per player.
 - **New:** `matchzy_ready_short_start_loaded` (default `false`): with `true`, a 4v5 or 4v4 in a loaded match with listed players starts by itself. When a team is one player short and everyone on the server is ready, a 20 second countdown starts the match, without `.forceready` or an admin.
@@ -37,12 +39,10 @@ A short summary of each release. The [full changelog](changelog.md) has the deta
 - **New:** `matchzy_kick <steam64> [reason]` for panels (console and RCON only).
 - **New:** `get5_status` shows the veto: pending step, maps left, picked maps, captains.
 - **New:** `veto_started` event; veto events name the captain and the `source` of the step.
-- **New:** `matchzy_veto <team1|team2> <ban|pick|side> <map|ct|t>`: a panel can take veto steps over RCON.
 - **New:** Match config: `match_title` is shown in game.
 - **New:** Match config: team `series_score` continues a series with a fixed map list at that score.
 - **Changed:** Round backup uploads are retried up to three times.
 - **Fixed:** Practice: `.shownades` did not show your own lineups when another player had turned the marks on first (also right after `.savenade`). Players with the marks on now see each other's lineups.
-- **New:** Practice: `.sharenades` (admins) moves every player's private lineups on the map to the shared group everyone sees; `.sharenades all` for all maps.
 
 ## 1.0.30 <small>November 25, 2026</small>
 
