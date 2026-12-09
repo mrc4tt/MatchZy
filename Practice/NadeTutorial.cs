@@ -122,7 +122,6 @@ namespace MatchZy
                 })
                     manifest.AddResource(model);
                 _jtModelsPrecached = true;
-                Log("[NadeTutorial] Lineup trainer models precached.");
             });
         }
 

@@ -6,6 +6,7 @@ Based on [MatchZy](https://github.com/shobhit-pathak/MatchZy) by Shobhit Pathak,
 
 #### December 5, 2026
 
+- New setting `matchzy_practice_grenade_preview_default` (default `false`). With `true`, the grenade preview camera (the small picture-in-picture view of where a grenade lands) is on for every player when practice starts and when they join. Each player can still turn it off and on with `.cam`, `.preview` or `.pip`. Setting `sv_grenade_trajectory_prac_pipreview` in `prac.cfg` does not do this: MatchZy sends each player their own value, because servers that kept an older `prac.cfg` still have it on `true` there.
 - Practice: a player who joined after another one left could get the leaver's `.last` / `.back` throws, saved positions (`.loadpos`) and `.timer`. That state is kept per user id, which the server hands out again, and it was not cleared when a player disconnected.
 - A match config with a `maplist` that is not a list made `matchzy_validate_match` (and loading the match) fail with an error in the server log and no reply. It now answers that `maplist` is wrong.
 - Practice: the lineup files (`savednades.json`, `grenadelibrary.json`) are written to a temporary file that then replaces the old one. A server that crashed or was killed while a lineup was being saved could leave the file empty, and every saved lineup was lost.

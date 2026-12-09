@@ -5159,7 +5159,7 @@ namespace MatchZy
             }
 
             // Reset grenade preview for this slot
-            _pipPreviewEnabled[player.Slot] = false;
+            _pipPreviewEnabled[player.Slot] = practicePreviewDefault.Value;
 
             try
             {
@@ -5183,7 +5183,7 @@ namespace MatchZy
             int slot = player.Slot;
             playerImpacts.Remove(slot);
             if (slot >= 0 && slot < _pipPreviewEnabled.Length)
-                _pipPreviewEnabled[slot] = false;
+                _pipPreviewEnabled[slot] = practicePreviewDefault.Value;
             smokeTimerDisabled.Remove(slot);
             smokeTimerArmed.Remove(slot);
             smokeTimerStart.Remove(slot);
@@ -5225,9 +5225,9 @@ namespace MatchZy
                 player.ReplicateConVar("sv_showimpacts", "1");
                 // Don't add to dictionary - let first .impacts command handle it
 
-                // Grenade preview camera is OFF by default; .cam / .preview / .pip turn it on per player.
-                _pipPreviewEnabled[player.Slot] = false;
-                player.ReplicateConVar("sv_grenade_trajectory_prac_pipreview", "0");
+                // Grenade preview camera starts at matchzy_practice_grenade_preview_default (off unless
+                // the admin turned it on); .cam / .preview / .pip toggle it per player.
+                ResetPipPreviewToDefault(player);
 
                 // Retry impacts after 2 seconds to ensure it sticks
                 AddTimer(
@@ -5299,6 +5299,18 @@ namespace MatchZy
 
             // Notify only the player (not all chat)
             player.PrintToChat($" {Localizer.ForPlayer(player, "matchzy.prac.grenadepreviewcam", Localizer.ForPlayer(player, enabled ? "matchzy.cc.enabled" : "matchzy.cc.disabled"))}");
+        }
+
+        // The engine convar in prac.cfg is not the default: servers that kept an older prac.cfg
+        // still have it on true there, so the default comes from MatchZy's own convar instead.
+        private void ResetPipPreviewToDefault(CCSPlayerController player)
+        {
+            int slot = player.Slot;
+            if (slot < 0 || slot >= _pipPreviewEnabled.Length)
+                return;
+            bool enabled = practicePreviewDefault.Value;
+            _pipPreviewEnabled[slot] = enabled;
+            player.ReplicateConVar("sv_grenade_trajectory_prac_pipreview", enabled ? "1" : "0");
         }
 
         // Push the player's own preview state again (the server-wide convar can overwrite it).
@@ -5547,9 +5559,9 @@ namespace MatchZy
                     if (playerImpacts.ContainsKey(player.Slot))
                         playerImpacts.Remove(player.Slot);
 
-                    // Preview camera off by default; the player turns it on with .cam / .preview / .pip.
-                    _pipPreviewEnabled[player.Slot] = false;
-                    player.ReplicateConVar("sv_grenade_trajectory_prac_pipreview", "0");
+                    // Preview camera starts at matchzy_practice_grenade_preview_default; the player
+                    // toggles it with .cam / .preview / .pip.
+                    ResetPipPreviewToDefault(player);
                     // prac.cfg runs a frame later, and a server that kept an older prac.cfg still
                     // sets the convar to true there: the engine then replicates true to everyone
                     // after the per-player value above. Send each player's own state once more.
