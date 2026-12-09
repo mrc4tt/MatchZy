@@ -34,6 +34,8 @@ namespace MatchZy
 
         public FakeConVar<string> lineupTargetAngles = new("matchzy_lineup_target_angles", "Extra rotation (pitch yaw roll) added to the lineup trainer's aim target model, for tuning how it faces the wall. Default: \"0 0 0\"", "0 0 0");
         public FakeConVar<bool> replaySmooth = new("matchzy_replay_smooth", "Practice .replay / .strat bots: keep the client interpolating between path steps (no weapon hitch) and write the recorded aim after the bots think. false = the older per-tick teleport and setang only. Default: true", true);
+        // Read from config.cfg as text at load (ConfigManager.ModeCfgAutoUpdateEnabled): the merge runs before the cfg is executed.
+        public FakeConVar<bool> cfgAutoUpdate = new(ConfigManager.ModeCfgAutoUpdateCvar, "After a plugin update, carry changed and new defaults of the mode cfgs (warmup.cfg, live.cfg, prac.cfg ...) into the server's own files. Only lines that still have the old default are changed; the file as it was is kept as <name>.cfg.bak. Read when the plugin loads. Default: true", true);
         public FakeConVar<bool> practicePreviewDefault = new("matchzy_practice_grenade_preview_default", "Practice: turn the grenade preview camera (picture-in-picture view of where a grenade lands) on for every player when practice starts or they join. Each player can still toggle it with .cam / .preview / .pip. Default: false", false);
         public FakeConVar<bool> spawnMarkersEnabledDefault = new("matchzy_spawn_markers_enabled_default", "Show the .showspawns markers automatically when practice mode starts. Default: true", true);
 
