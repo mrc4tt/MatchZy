@@ -88,7 +88,8 @@ public partial class MatchZy
             return true;
         }
 
-        if (IsTeamForcedReady((CsTeam)team) && readyCount >= minReady)
+        // Force-readied by the short start countdown: its own minimum, not the .forceready one.
+        if (IsTeamForcedReady((CsTeam)team) && readyCount >= (shortStartedSides.Contains((CsTeam)team) ? ShortStartMinimumOnSide(team) : minReady))
         {
             return true;
         }
@@ -500,6 +501,7 @@ public partial class MatchZy
         }
 
         teamReadyOverride[(CsTeam)player.TeamNum] = true;
+        shortStartedSides.Remove((CsTeam)player.TeamNum);
         _readyStatusDirty = true;
         CheckLiveRequired();
     }

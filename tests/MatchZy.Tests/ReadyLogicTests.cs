@@ -103,4 +103,40 @@ public class ReadyLogicTests
     [InlineData(1, 1, 2, 1, 0, true)]   // wingman 1v2
     public void ShortSideMayStart(int present, int ready, int required, int forceMinimum, int readyPerTeam, bool expected)
         => Assert.Equal(expected, ReadyLogic.ShortSideMayStart(present, ready, required, forceMinimum, readyPerTeam));
+
+    [Theory]
+    [InlineData(5, 1, 0, 3)]   // 5v5: 4v5, 3v4 and 3v5 start, 2v5 does not
+    [InlineData(4, 1, 0, 2)]   // rosters of 3 and 4: 2v3 starts
+    [InlineData(3, 1, 0, 2)]
+    [InlineData(2, 1, 0, 1)]   // 1v1 of two wingman teams; 1v2 is stopped by ShortSideIsMajority
+    [InlineData(1, 1, 0, 1)]
+    [InlineData(5, 1, 4, 4)]   // matchzy_ready_max_missing 1: at most one short
+    [InlineData(5, 5, 0, 5)]   // min_players_to_ready 5: no short start
+    [InlineData(0, 1, 0, 1)]   // no players_per_team
+    public void ShortStartMinimum(int playersPerTeam, int configMin, int floor, int expected)
+        => Assert.Equal(expected, ReadyLogic.ShortStartMinimum(playersPerTeam, configMin, floor));
+
+    [Theory]
+    [InlineData(3, 5, true)]
+    [InlineData(4, 5, true)]
+    [InlineData(3, 4, true)]
+    [InlineData(2, 3, true)]
+    [InlineData(2, 5, false)]
+    [InlineData(1, 2, false)]
+    [InlineData(2, 4, false)]
+    [InlineData(0, 3, false)]
+    public void ShortSideIsMajority(int side1, int side2, bool expected)
+    {
+        Assert.Equal(expected, ReadyLogic.ShortSideIsMajority(side1, side2));
+        Assert.Equal(expected, ReadyLogic.ShortSideIsMajority(side2, side1));
+    }
+
+    [Fact]
+    public void ThreeOfFiveStartsShortAndWingmanSideOfOneDoesNot()
+    {
+        Assert.True(ReadyLogic.ShortSideMayStart(3, 3, 5, ReadyLogic.ShortStartMinimum(5, 1, 0), 0));
+        Assert.False(ReadyLogic.ShortSideMayStart(2, 2, 5, ReadyLogic.ShortStartMinimum(5, 1, 0), 0));
+        Assert.True(ReadyLogic.ShortSideMayStart(2, 2, 3, ReadyLogic.ShortStartMinimum(4, 1, 0), 0));
+        Assert.False(ReadyLogic.ShortSideIsMajority(1, 2));
+    }
 }

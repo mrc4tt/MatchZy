@@ -305,6 +305,7 @@ namespace MatchZy
                 playerReadyStatus[key] = false;
             foreach (var team in teamReadyOverride.Keys.ToList())
                 teamReadyOverride[team] = false;
+            shortStartedSides.Clear();
             _readyStatusDirty = true;
             if (isPaused)
                 UnpauseMatch();

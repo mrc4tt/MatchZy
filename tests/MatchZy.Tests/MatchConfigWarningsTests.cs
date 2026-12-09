@@ -53,7 +53,7 @@ public class MatchConfigWarningsTests
             Team1Players = Ids(1, 4), Team2Players = Ids(11, 5), PlayersPerTeam = 5, PlayersPerTeamSet = true,
             MinPlayersToReady = 1, MinPlayersToReadySet = true, ReadyPerTeam = 0,
         });
-        Assert.Contains(w, s => s.Contains("different number"));
+        Assert.Contains(w, s => s.Contains("This match is 4v5"));
         Assert.Contains(w, s => s.Contains("also while registered players are missing"));
     }
 

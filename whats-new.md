@@ -2,6 +2,12 @@
 
 A short summary of each release. The [full changelog](changelog.md) has the details and background for every change.
 
+## 1.0.32 <small>December 9, 2026</small>
+
+- **Changed:** `matchzy_ready_short_start_loaded` is `true` by default: a 4v5 or 4v4 in a loaded match with listed players starts by itself after a countdown once everyone has typed `.ready`. An existing `config.cfg` keeps its value (`false` after 1.0.31).
+- **Changed:** The short start countdown no longer follows the `.forceready` settings. It starts a team that has at least half of `players_per_team` (rounded up) and more than half of the other side: 4v5, 3v4, 3v5 and 2v3 start, 2v4, 2v5 and 1v2 do not. `matchzy_ready_max_missing 1` limits it to one player short.
+- **Fixed:** A team that was ready with one player missing lost or tied the series on the ready time limit when the other team was not ready.
+
 ## 1.0.31 <small>December 9, 2026</small>
 
 - **New:** `matchzy_cfg_auto_update` (default `true`): after an update, changed and new defaults of the mode cfgs (`live.cfg`, `prac.cfg`, `warmup.cfg` ...) are carried into your own files. Only lines that still have the old default change; your file is kept as `<name>.cfg.bak`.
@@ -64,14 +70,14 @@ A short summary of each release. The [full changelog](changelog.md) has the deta
 
 - **Removed:** Inspect (F) no longer starts the grenade follow camera in practice; use `.follownade` to pick lineup spots, every throw or off.
 
-## 1.0.27 <small>November 22, 2026</small>
-
-!!! warning "Action needed"
-    - On 1.0.26 with a panel that sets `matchzy_kick_when_no_match_loaded` in the match config: update. 1.0.26 ignored it, so people who are not in the match were not kicked.
-
-- **Fixed:** A match config can set `matchzy_kick_when_no_match_loaded` and `matchzy_whitelist_enabled_default` again; 1.0.26 refused both.
-
 ## Older releases
+
+??? note "1.0.27 - November 22, 2026"
+
+    !!! warning "Action needed"
+        - On 1.0.26 with a panel that sets `matchzy_kick_when_no_match_loaded` in the match config: update. 1.0.26 ignored it, so people who are not in the match were not kicked.
+
+    - **Fixed:** A match config can set `matchzy_kick_when_no_match_loaded` and `matchzy_whitelist_enabled_default` again; 1.0.26 refused both.
 
 ??? note "1.0.26 - November 22, 2026"
 

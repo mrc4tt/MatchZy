@@ -61,6 +61,28 @@ namespace MatchZy
             return readyPerTeam > 0 ? ready >= readyPerTeam : ready >= present;
         }
 
+        // Fewest players a short side keeps when the countdown starts the match for it: half of
+        // players_per_team, rounded up (5v5: 3, 4v4: 2, 2v2: 1), never below min_players_to_ready
+        // or the ready floor (matchzy_ready_max_missing), which is how a tournament makes it
+        // stricter. The sides are compared too (ShortSideIsMajority), so 2v3 starts and 2v4 does
+        // not. matchzy_forceready_max_missing is about the .forceready command and plays no part.
+        public static int ShortStartMinimum(int playersPerTeam, int configMin, int floor)
+        {
+            int minimum = Math.Max(Math.Max(configMin, floor), 1);
+            if (playersPerTeam <= 0)
+                return minimum;
+            return Math.Max(minimum, (playersPerTeam + 1) / 2);
+        }
+
+        // Two sides that may start as they stand: the short one has more than half of the players
+        // of the larger one (2v3, 3v4, 3v5 and 4v5 start, 1v2, 2v4 and 2v5 do not).
+        public static bool ShortSideIsMajority(int side1, int side2)
+        {
+            if (side1 <= 0 || side2 <= 0)
+                return false;
+            return Math.Min(side1, side2) * 2 > Math.Max(side1, side2);
+        }
+
         // The match config's min_players_to_ready when it lets the side ready up with fewer than
         // `required` ready players, raised to the floor. 0 = not set, or not lower than required:
         // then every player the side needs has to be ready.

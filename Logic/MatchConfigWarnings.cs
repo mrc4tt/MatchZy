@@ -109,7 +109,7 @@ namespace MatchZy
             int size1 = team1.Count > 0 ? Math.Min(team1.Count, c.PlayersPerTeam) : c.PlayersPerTeam;
             int size2 = team2.Count > 0 ? Math.Min(team2.Count, c.PlayersPerTeam) : c.PlayersPerTeam;
             if (team1.Count > 0 && team2.Count > 0 && size1 != size2)
-                warnings.Add($"The teams need a different number of players: {c.Team1Name} {size1}, {c.Team2Name} {size2} (each roster, at most players_per_team {c.PlayersPerTeam}).");
+                warnings.Add($"This match is {size1}v{size2}: {c.Team1Name} {size1}, {c.Team2Name} {size2} (each roster, at most players_per_team {c.PlayersPerTeam}).");
 
             if (c.MinPlayersToReadySet)
             {
