@@ -58,6 +58,7 @@ namespace MatchZy
             // a team forced ready before the veto or on map 1 stayed forced on the next map.
             foreach (var team in teamReadyOverride.Keys.ToList())
                 teamReadyOverride[team] = false;
+            shortStartedSides.Clear();
             // The ready data depends on isMatchSetup (roster-sized team requirements), which a
             // match load sets only after StartWarmup computed it.
             _readyStatusDirty = true;
@@ -138,6 +139,14 @@ namespace MatchZy
                 }
                 return;
             }
+
+            // Time is up. A short-handed side that is ready and that the short start countdown
+            // would start (matchzy_ready_short_start_loaded) is not the one at fault: it counts
+            // as ready from here on. Both such: the countdown is running or about to, no forfeit.
+            team1Ready = SideReadyOrMayStartShort(SideOfTeam(matchzyTeam1));
+            team2Ready = SideReadyOrMayStartShort(SideOfTeam(matchzyTeam2));
+            if (team1Ready && team2Ready)
+                return;
 
             foreach (Team team in new[] { matchzyTeam1, matchzyTeam2 })
             {

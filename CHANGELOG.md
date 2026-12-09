@@ -2,6 +2,16 @@
 
 Based on [MatchZy](https://github.com/shobhit-pathak/MatchZy) by Shobhit Pathak, adapted for CS2 game-server hosting: remote log HTTP API, G5API compatibility, auto changelevel, advanced stats (HLTV 2.0 rating / KAST / clutch / opening duels), a coach system, a pause overhaul, and in-game admin and match-setup menus.
 
+# 1.0.32
+
+#### December 9, 2026
+
+- `matchzy_ready_short_start_loaded` is now `true` by default. In a loaded match with listed players, a team that has fewer players on the server than its roster (4 of 5, in a 4v5 or a 4v4) starts by itself: once everyone on T and CT has typed `.ready`, the chat counts down `matchzy_ready_short_start_delay` seconds and the match starts as it stands. Nobody has to type `.forceready`. An existing `config.cfg` keeps the value it has: a server that ran 1.0.31 has `matchzy_ready_short_start_loaded false` in it and has to change the line.
+- The short start countdown of a loaded match no longer needs `matchzy_allow_force_ready true`. A server can turn `.forceready` off for players and still have a 4v5 start by itself.
+- When the ready time of a loaded match runs out (`matchzy_forfeit_ready_timeout`), a team that is on the server, ready and only short of players the countdown allows counts as ready. Such a team lost the series, or got a tie, when the other team was the one that was not ready.
+- The short start countdown has its own limit and no longer follows `matchzy_forceready_max_missing`: the short team has at least half of `players_per_team` (rounded up) and more than half of the other side (in a pug or a match without listed players only the second). A 5v5 can start 4v5, 4v4, 3v4, 3v3 and 3v5, not 2v5; rosters of 3 and 4 can start 2v3, not 2v4; a 2v2 never starts 1v2. Before, a team could be at most one player short and a 1v2 started. A tournament that wants at most one player short sets `matchzy_ready_max_missing 1`, or `min_players_to_ready` in the match config. `.forceready` itself is unchanged.
+- The load message for two rosters of different size now reads "This match is 3v4: Alpha 3, Bravo 4" instead of "The teams need a different number of players". It read like an error; such a match is fine.
+
 # 1.0.31
 
 #### December 9, 2026
