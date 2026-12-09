@@ -9,6 +9,7 @@ A short summary of each release. The [full changelog](changelog.md) has the deta
 - **New:** Events: `clutch_started`, `clutch_ended`, `bomb_begin_plant`, `bomb_begin_defuse` and `round_mvp`.
 - **New:** Events: `freezetime_end` carries equipment values and each side's buy type (`pistol`, `eco`, `force`, `full`).
 - **New:** Practice: `.nades` has a **Delete a lineup** entry that lists your own lineups and deletes the one you pick.
+- **New:** `matchzy_addcoach <steam64> <team1|team2>` (alias `get5_addcoach`) adds a coach to a team of the loaded match from the console or a panel. `matchzy_removeplayer` removes them again.
 - **New:** Practice: `matchzy_practice_grenade_preview_default` (default `false`): with `true`, the grenade preview camera is on for every player when practice starts. `.cam` / `.preview` / `.pip` still toggle it per player.
 - **New:** `matchzy_ready_short_start_loaded` (default `false`): with `true`, a 4v5 or 4v4 in a loaded match with listed players starts by itself. When a team is one player short and everyone on the server is ready, a 20 second countdown starts the match, without `.forceready` or an admin.
 - **New:** `get5_status` reports `round_time` (milliseconds since the freeze time ended) while the match is live. It was always `null`.
