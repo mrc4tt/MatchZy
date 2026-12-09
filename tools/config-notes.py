@@ -66,8 +66,8 @@ def main():
     if removed:
         print(f"- Removed: {listed(removed)}")
     print()
-    print("Your own config.cfg is not touched by an update: add the new lines you want, or compare "
-          "with the current defaults MatchZy writes to `cfg/MatchZy/defaults/` on every load.")
+    print("New settings are added to the bottom of your own config.cfg on the next load; your values "
+          "stay. A changed default is not applied to config.cfg: compare with `cfg/MatchZy/defaults/`.")
 
 
 if __name__ == "__main__":

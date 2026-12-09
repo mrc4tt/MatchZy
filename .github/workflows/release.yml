@@ -99,7 +99,7 @@ jobs:
           CHANGELOG_URL="${{ github.server_url }}/${{ github.repository }}/blob/$VER/CHANGELOG.md"
           python3 tools/whats-new-section.py "$VER" > whats-new-section.md
           {
-            echo "Download \`MatchZy-$VER.zip\` below and extract it into \`game/csgo/\`. Updating never touches your \`cfg/\` files."
+            echo "Download \`MatchZy-$VER.zip\` below and extract it into \`game/csgo/\`. The zip holds no \`cfg/\` files, so your own are not replaced."
             echo
             if [ -s whats-new-section.md ]; then
               cat whats-new-section.md
