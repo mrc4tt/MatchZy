@@ -4,6 +4,9 @@ A short summary of each release. The [full changelog](changelog.md) has the deta
 
 ## 1.0.32 <small>December 9, 2026</small>
 
+!!! warning "Action needed"
+    - Servers that ran 1.0.31: your `config.cfg` has `matchzy_ready_short_start_loaded false`. Set it to `true` to get the automatic start of 4v5, 3v4 and similar matches.
+
 - **Changed:** `matchzy_ready_short_start_loaded` is `true` by default: a 4v5 or 4v4 in a loaded match with listed players starts by itself after a countdown once everyone has typed `.ready`. An existing `config.cfg` keeps its value (`false` after 1.0.31).
 - **Changed:** The short start countdown no longer follows the `.forceready` settings. It starts a team that has at least half of `players_per_team` (rounded up) and more than half of the other side: 4v5, 3v4, 3v5 and 2v3 start, 2v4, 2v5 and 1v2 do not. `matchzy_ready_max_missing 1` limits it to one player short.
 - **Fixed:** A team that was ready with one player missing lost or tied the series on the ready time limit when the other team was not ready.
