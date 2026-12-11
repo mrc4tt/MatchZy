@@ -430,9 +430,7 @@ namespace MatchZy
             try
             {
                 // This sets default config ConVars (Backup)
-                //Server.ExecuteCommand("execifexists matchzy/config.cfg");
 
-                //Loads CFGs from ConfigFiles.cs (Source Code)
                 var configManager = new ConfigManager();
                 configManager.InitializeConfigs(ConfigManager.CollectRegisteredNames(this));
                 mapRotationList = configManager.LoadMapRotation();
@@ -696,7 +694,6 @@ namespace MatchZy
                 { ".god", OnGodCommand },
                 { ".ff", OnFFCommand },
                 { ".fastforward", OnFFCommand },
-                //{ ".clear", OnClearCommand },
                 { ".clear", OnClearAllCommand },
                 { ".match", OnMatchCommand },
                 { ".uncoach", OnUnCoachCommand },
@@ -792,8 +789,6 @@ namespace MatchZy
                 { ".matchadmin", OnMatchAdminCommand },
                 { ".ma", OnMatchAdminCommand },
                 { ".matchsetup", OnMatchSetupCommand },
-                //{ ".color", OnColorCommand }
-                //{ ".gg", OnGGCommand }
             };
 
             RegisterEventHandler<EventPlayerConnectFull>(EventPlayerConnectFullHandler);
@@ -823,7 +818,6 @@ namespace MatchZy
             AddTimer(0.5f, CheckStuckBomb, TimerFlags.REPEAT);
             RegisterEventHandler<EventPlayerDeath>(EventPlayerDeathPreHandler, hookMode: HookMode.Pre);
             RegisterEventHandler<EventPlayerPing>(EventPlayerPingHandler);
-            //RegisterEventHandler<EventCsIntermission>(OnEventCsIntermissionPost);
             RegisterListener<Listeners.OnMapEnd>(OnMapEndHandler);
             // Before the lifecycle hooks: a redirected workshop changelevel is announced once,
             // by the workshop command it turns into.
@@ -834,7 +828,6 @@ namespace MatchZy
             {
                 // May not be required, but just to be on safe side so that player data is properly updated in dictionaries
                 // Update: Commenting the below function as it was being called multiple times on map change.
-                // UpdatePlayersMap();
             });
 
             RegisterListener<Listeners.OnEntitySpawned>(OnEntitySpawnedHandler);
@@ -1405,7 +1398,6 @@ namespace MatchZy
                 }
             );
 
-            // Advanced stats tracking for player deaths
             RegisterEventHandler<EventPlayerDeath>(
                 (@event, info) =>
                 {
@@ -1569,7 +1561,6 @@ namespace MatchZy
                     if (player == null || !player.IsValid)
                         return HookResult.Continue;
 
-                    // Count alive players
                     var (ctAlive, tAlive) = CountAlivePlayers();
 
                     if (UseGet5Events)
@@ -1618,7 +1609,6 @@ namespace MatchZy
                     if (player == null || !player.IsValid)
                         return HookResult.Continue;
 
-                    // Count alive players
                     var (ctAlive, tAlive) = CountAlivePlayers();
 
                     if (UseGet5Events)
@@ -1909,7 +1899,6 @@ namespace MatchZy
                 {
                     int index = @event.Userid + 1;
 
-                    // Validate the userid before proceeding
                     if (@event.Userid < 0)
                     {
                         // This is likely a console command or invalid event, skip processing

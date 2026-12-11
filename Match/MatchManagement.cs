@@ -62,7 +62,6 @@ namespace MatchZy
                 string filePath = Path.Join(Server.GameDirectory + "/csgo", fileName);
                 if (!File.Exists(filePath))
                 {
-                    // command.ReplyToCommand($"[LoadMatch] Provided file does not exist! Usage: matchzy_loadmatch <filename>");
                     ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.mm.filedoesntexist"));
                     Log($"[LoadMatch] Provided file does not exist! Usage: matchzy_loadmatch <filename>");
                     return;
@@ -73,7 +72,6 @@ namespace MatchZy
                 // (LoadMatchFromJSON reports exceptions as a failed load, so this resets too.)
                 if (!success)
                 {
-                    // command.ReplyToCommand("Match load failed! Resetting current match");
                     ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.mm.matchloadfailed"));
                     // ResetMatch clears isPractice but not the practice cvars.
                     if (isPractice || isDryRun)
@@ -113,7 +111,6 @@ namespace MatchZy
 
             if (!IsValidUrl(url))
             {
-                // command.ReplyToCommand($"[LoadMatchDataCommand] Invalid URL: {url}. Please provide a valid URL to load the match!");
                 ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.mm.invalidurl", RedactUrl(url)));
                 Log($"[LoadMatchDataCommand] Invalid URL: {RedactUrl(url)}. Please provide a valid URL to load the match!");
                 RecordMatchLoad(false, "Invalid URL.");
@@ -1160,7 +1157,6 @@ namespace MatchZy
                 matchConfig.Spectators = jsonDataObject["spectators"]!["players"]!;
                 if (matchConfig.Spectators is JArray spectatorsArray && spectatorsArray.Count == 0)
                 {
-                    // Convert the empty JArray to an empty JObject
                     matchConfig.Spectators = new JObject();
                 }
             }
@@ -1247,18 +1243,10 @@ namespace MatchZy
                 return;
             }
 
-            // if (matchStarted)
-            // {
-            //     // ReplyToUserCommand(player, "Team names cannot be changed once the match is started!");
-            //     ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.mm.teamcannotbechanged"));
-            //     return;
-            // }
-
             teamName = RemoveSpecialCharacters(teamName.Trim());
 
             if (teamName == "")
             {
-                // ReplyToUserCommand(player, $"Usage: !team{teamNum} <name>");
                 ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.cc.usage", $"!team{teamNum} <name>"));
                 return;
             }
@@ -1300,7 +1288,6 @@ namespace MatchZy
                 Task.Run(() => database.UpdateTeamNamesAsync(matchIdSnap, t1Snap, t2Snap));
             }
 
-            // Add confirmation message
             ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.mm.teamchanged", oldTeamName == "" ? $"Team {teamNum}" : oldTeamName, teamName));
 
             // Refresh the wizard's Confirm menu so the new team name is visible
@@ -1578,7 +1565,6 @@ namespace MatchZy
             Server.ExecuteCommand("mp_match_end_changelevel 0");
             Server.ExecuteCommand("mp_match_end_restart 0");
 
-            // Check if auto changelevel should be disabled
             bool shouldDisableAutoChangelevel = !matchEndAutoChangelevel.Value || isG5ApiMatch;
 
             if (isG5ApiMatch)
@@ -1646,14 +1632,12 @@ namespace MatchZy
                 return;
             }
 
-            // Get the next map in rotation
             string currentMap = Server.MapName;
             int currentIndex = mapRotationList.FindIndex(m => IsSameMap(m, currentMap));
             string nextMap = currentIndex >= 0 && currentIndex < mapRotationList.Count - 1 ? mapRotationList[currentIndex + 1] : mapRotationList[0];
 
             Log($"[EndSeries] Current map: {currentMap}, Next map: {nextMap}, Change in {mapChangeDelay}s");
 
-            // Notify players
             PrintLocalizedToAll("matchzy.matchmsg.nextmap", nextMap, (int)mapChangeDelay);
 
             matchEndMapChangeTimer = AddTimer(
@@ -1665,7 +1649,6 @@ namespace MatchZy
                     if (kickPlayers)
                         KickPlayersWithNoMatch();
 
-                    // Use the appropriate command based on map type
                     ChangeMapFromRotation(nextMap);
 
                     matchEndMapChangeTimer = null;

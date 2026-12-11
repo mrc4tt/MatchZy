@@ -24,7 +24,6 @@ public partial class MatchZy
             return;
         }
 
-        // Toggle the setting
         autoPauseEnabled.Value = !autoPauseEnabled.Value;
 
         // Apply it now, not from the next map: start the check on a live map, or stop it and lift an
@@ -59,7 +58,6 @@ public partial class MatchZy
             ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.pausemsg.autopausethreshold", minPlayers));
         }
 
-        // Announce to all players
         PrintLocalizedToAll(autoPauseEnabled.Value ? "matchzy.pausemsg.adminenabledautopause" : "matchzy.pausemsg.admindisabledautopause", player!.PlayerName);
 
         Log($"[AutoPause] {player.PlayerName} toggled auto-pause: {autoPauseEnabled.Value}");
@@ -97,7 +95,6 @@ public partial class MatchZy
 
         ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.pausemsg.minplayerschanged", oldValue, minPlayers));
 
-        // Announce to all players
         PrintLocalizedToAll("matchzy.pausemsg.adminsetminplayers", minPlayers, player!.PlayerName);
 
         Log($"[AutoPause] {player.PlayerName} changed min players from {oldValue} to {minPlayers}");
@@ -135,7 +132,6 @@ public partial class MatchZy
 
         ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.pausemsg.resumedelaychanged", oldValue, delay));
 
-        // Announce to all players
         PrintLocalizedToAll("matchzy.pausemsg.adminsetresumedelay", delay, player!.PlayerName);
 
         Log($"[AutoPause] {player.PlayerName} changed auto-resume delay from {oldValue}s to {delay}s");
@@ -208,7 +204,6 @@ public partial class MatchZy
             ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.pausemsg.checkbalanced"));
         }
 
-        // Force check
         CheckAutoResumeOrAutoPause();
 
         Log($"[AutoPause] {player!.PlayerName} manually triggered auto-pause check");

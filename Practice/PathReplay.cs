@@ -555,7 +555,6 @@ namespace MatchZy
                     SetReplayBotDuck(bot, f.Duck);
                 }
 
-                // The recorded gun changes, when the bot owns that gun and holds no replay grenade.
                 var weapons = state.Recording.Weapons;
                 while (state.NextWeapon < weapons.Count && weapons[state.NextWeapon].Frame <= frameIndex)
                 {

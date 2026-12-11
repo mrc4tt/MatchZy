@@ -102,7 +102,6 @@ public partial class MatchZy
 
         if (newPosition != null)
         {
-            // Immediate teleport during spawn event
             AddTimer(
                 0.01f,
                 () =>
@@ -117,7 +116,6 @@ public partial class MatchZy
                     player.PlayerPawn.Value.ActualMoveType = MoveType_t.MOVETYPE_NONE;
                     player.PlayerPawn.Value.Teleport(newPosition.PlayerPosition, newPosition.PlayerAngle, new Vector(0, 0, 0));
 
-                    // Setup coach properties
                     SetPlayerInvisible(player: player, setWeaponsInvisible: false);
                     // The coach is an INVISIBLE body near the team - teammates spraying through its
                     // spot register team damage on it (and can kill it), which trips team-damage
@@ -128,7 +126,6 @@ public partial class MatchZy
                     if (player.InGameMoneyServices != null)
                         player.InGameMoneyServices.Account = 0;
 
-                    // Ensure they stay there
                     AddTimer(
                         0.05f,
                         () =>
@@ -176,7 +173,6 @@ public partial class MatchZy
 
         side = side.Trim().ToLower();
 
-        // If no side specified, use player's current team
         if (string.IsNullOrEmpty(side))
         {
             if (player!.TeamNum == (byte)CsTeam.Terrorist)
@@ -1032,16 +1028,13 @@ public partial class MatchZy
             HandleCoachWeapons(coach);
             SetPlayerInvisible(player: coach, setWeaponsInvisible: false);
 
-            // Lock movement
             coach.PlayerPawn.Value.MoveType = MoveType_t.MOVETYPE_NONE;
             coach.PlayerPawn.Value.ActualMoveType = MoveType_t.MOVETYPE_NONE;
             // Untouchable: teammates must not be able to damage/kill the invisible coach body.
             coach.PlayerPawn.Value.TakesDamage = false;
 
-            // Teleport to viewing position
             coach.PlayerPawn.Value.Teleport(position.PlayerPosition, position.PlayerAngle, new Vector(0, 0, 0));
 
-            // Reset velocity
             if (coach.PlayerPawn.Value.AbsVelocity != null)
             {
                 coach.PlayerPawn.Value.AbsVelocity.X = 0;
@@ -1774,7 +1767,6 @@ public partial class MatchZy
                 if (isPaused || IsTacticalTimeoutActive())
                     continue;
 
-                // Additional safety check for pawn components
                 if (!coach.PlayerPawn.IsValid || coach.PlayerPawn.Value == null || coach.PlayerPawn.Value.CBodyComponent?.SceneNode == null)
                     continue;
                 // Already dead - nothing to kill (suiciding a dead pawn just risks engine noise).
@@ -2042,7 +2034,6 @@ public partial class MatchZy
             return;
         }
 
-        // Toggle off.
         if (_coachSpawnVizOn)
         {
             ClearCoachSpawnViz();

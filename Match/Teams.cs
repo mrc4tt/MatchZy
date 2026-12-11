@@ -350,12 +350,6 @@ namespace MatchZy
             if (success)
             {
                 command.ReplyToCommand($"Successfully removed player {steamId}");
-                CCSPlayerController? removedPlayer = PlayerFromSteamId(steamId);
-                if (IsPlayerValid(removedPlayer))
-                {
-                    //PrintToAllChat($"{RED} Kicking player {GREEN}{removedPlayer!.PlayerName}  {RED}Not a player in this game.");
-                    //KickPlayer(removedPlayer);
-                }
             }
             else
             {

@@ -63,7 +63,6 @@ namespace MatchZy
         {
             string[] requiredFields = { "maplist", "team1", "team2", "num_maps" };
 
-            // Check if any required field is missing
             foreach (string field in requiredFields)
             {
                 if (jsonData[field] == null)

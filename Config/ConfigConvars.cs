@@ -295,11 +295,7 @@ namespace MatchZy
                 {
                     demoPath = "";
                 }
-                else if (path[0] == '/' || path[0] == '.' || path[^1] != '/' || path.Contains("//"))
-                {
-                    // Log($"matchzy_demo_path must end with a slash and must not start with a slash or dot. It will be reset to an empty string! Current value: {demoPath}");
-                }
-                else
+                else if (path[0] != '/' && path[0] != '.' && path[^1] == '/' && !path.Contains("//"))
                 {
                     demoPath = path;
                 }
@@ -439,8 +435,6 @@ namespace MatchZy
             args = GetColorTreatedString(args);
 
             chatPrefix = args;
-
-            // Log($"[MatchZyChatPrefix] chatPrefix: {chatPrefix}");
         }
 
         [ConsoleCommand("matchzy_admin_chat_prefix", "Chat prefix to show whenever an admin sends message using .asay <message>. Default value: [{Red}ADMIN{Default}]")]
@@ -460,8 +454,6 @@ namespace MatchZy
             args = GetColorTreatedString(args);
 
             adminChatPrefix = args;
-
-            // Log($"[MatchZyAdminChatPrefix] adminChatPrefix: {adminChatPrefix}");
         }
 
         [ConsoleCommand("matchzy_chat_messages_timer_delay", "Number of seconds of delay before sending reminder messages from MatchZy (like unready message, paused message, etc). Default: 21")]
@@ -481,7 +473,6 @@ namespace MatchZy
                     }
                     else
                     {
-                        // ReplyToUserCommand(player, $"Invalid value for matchzy_chat_messages_timer_delay. Please specify a valid non-negative number.");
                         ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.cvars.invalidvalue"));
                     }
                 }
@@ -501,7 +492,6 @@ namespace MatchZy
             if (command.ArgCount >= 2)
             {
                 string teamName = command.ArgString.Trim();
-                // Remove quotes if they exist
                 if (teamName.StartsWith("\"") && teamName.EndsWith("\""))
                 {
                     teamName = teamName.Substring(1, teamName.Length - 2);
@@ -523,7 +513,6 @@ namespace MatchZy
             if (command.ArgCount >= 2)
             {
                 string teamName = command.ArgString.Trim();
-                // Remove quotes if they exist
                 if (teamName.StartsWith("\"") && teamName.EndsWith("\""))
                 {
                     teamName = teamName.Substring(1, teamName.Length - 2);
@@ -560,7 +549,6 @@ namespace MatchZy
             }
             else
             {
-                // command.ReplyToCommand("Usage: matchzy_max_saved_last_grenades <number>");
                 ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.cc.usage", $"matchzy_max_saved_last_grenades <number>"));
             }
         }
@@ -582,7 +570,6 @@ namespace MatchZy
             }
             if (!IsValidUrl(url))
             {
-                // Log($"[MatchZyBackupUploadURL] Invalid URL: {url}. Please provide a valid URL for uploading the backup!");
                 return;
             }
 

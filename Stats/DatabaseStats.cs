@@ -285,7 +285,6 @@ namespace MatchZy
                 using IDbConnection conn = CreateNewConnection();
                 conn.Open();
 
-                // Log the actual connection type being used
                 string dbType = (conn is SqliteConnection) ? "SQLite" : "MySQL";
                 Log($"Database: {dbType}");
 
@@ -293,12 +292,10 @@ namespace MatchZy
                 if (conn is SqliteConnection)
                 {
                     await CreateRequiredTablesSQLiteAsync(conn);
-                    //Log("[InitializeDatabase] SQLite tables created successfully");
                 }
                 else
                 {
                     await CreateRequiredTablesSQLAsync(conn);
-                    //Log("[InitializeDatabase] MySQL tables created successfully");
                 }
 
                 await MigratePlayerColumnNamesAsync(conn);
@@ -672,7 +669,6 @@ namespace MatchZy
                 // FK-violating against a non-existent matchid=0.
                 if (isMatchSetup && currentMatchId > 0)
                 {
-                    // Reuse existing match
                     matchId = currentMatchId;
 
                     // The matchid came from outside (match JSON "matchid", a backup file, G5), so
@@ -755,7 +751,6 @@ namespace MatchZy
                         }
                     );
 
-                    // Get the new match ID
                     if (conn is SqliteConnection)
                     {
                         matchId = await conn.ExecuteScalarAsync<long>("SELECT last_insert_rowid()");
@@ -775,7 +770,6 @@ namespace MatchZy
                         return -1;
                     }
 
-                    // Insert map data
                     await conn.ExecuteAsync(
                         @"
                         INSERT INTO matchzy_stats_maps (matchid, mapnumber, start_time, mapname)
@@ -915,7 +909,6 @@ namespace MatchZy
                     }
                 }
 
-                // Update match data
                 if (matchWinner != null)
                 {
                     await conn.ExecuteAsync(
@@ -1327,7 +1320,6 @@ namespace MatchZy
                 {
                     IEnumerable<dynamic> playerStatsData = await conn.QueryAsync("SELECT * FROM matchzy_stats_players WHERE matchid = @MatchId AND mapnumber = @MapNumber ORDER BY team, kills DESC", new { MatchId = matchId, MapNumber = mapNumber });
 
-                    // Use the first data row to get the column names
                     dynamic? firstDataRow = playerStatsData.FirstOrDefault();
                     if (firstDataRow != null)
                     {
@@ -1337,7 +1329,6 @@ namespace MatchZy
                         }
                         csv.NextRecord(); // End of the column names row
 
-                        // Write data to the CSV file
                         foreach (var playerStats in playerStatsData)
                         {
                             foreach (var propertyValue in ((IDictionary<string, object>)playerStats).Values)
@@ -1358,7 +1349,6 @@ namespace MatchZy
 
         private void CreateDefaultConfigFile(string configFile)
         {
-            // Create a default configuration
             DatabaseConfig defaultConfig = new DatabaseConfig
             {
                 DatabaseType = "SQLite",
@@ -1369,7 +1359,6 @@ namespace MatchZy
                 MySqlPort = 3306,
             };
 
-            // Serialize and save the default configuration to the file
             string defaultConfigJson = JsonSerializer.Serialize(defaultConfig, new JsonSerializerOptions { WriteIndented = true });
             string? configDir = Path.GetDirectoryName(configFile);
             if (!string.IsNullOrEmpty(configDir) && !Directory.Exists(configDir))
@@ -1389,7 +1378,6 @@ namespace MatchZy
             string configFile = Path.Combine(ConfigManager.ResolveMatchZyCfgDir(gameDirectory), fileName);
             if (!File.Exists(configFile))
             {
-                // Create a default configuration if the file doesn't exist
                 Log($"[SetDatabaseConfig] database.json doesn't exist, creating default!");
                 CreateDefaultConfigFile(configFile);
             }
@@ -1399,7 +1387,6 @@ namespace MatchZy
                 string jsonContent = File.ReadAllText(configFile);
                 config = JsonSerializer.Deserialize<DatabaseConfig>(jsonContent);
 
-                // Set the database type based on config
                 if (config != null && config.DatabaseType?.Trim().ToLower() == "sqlite")
                 {
                     databaseType = DatabaseType.SQLite;

@@ -148,7 +148,6 @@ public partial class MatchZy
         if (!isMatchLive)
             return;
 
-        // Reset per-round tracking
         roundFirstKillOccurred = false;
         roundDeaths.Clear();
         playerRoundStats.Clear();
@@ -157,7 +156,6 @@ public partial class MatchZy
         clutchOpponents = 0;
         ResetRoundStatsEventState();
 
-        // Initialize round stats for all players
         foreach (var player in Utilities.GetPlayers())
         {
             // Only players on a side; spectators and coaches are not part of the round.
@@ -174,14 +172,12 @@ public partial class MatchZy
                 LegacyTeam = GetTeamSide(player),
             };
 
-            // Ensure advanced stats entry exists
             if (!advancedStats.ContainsKey(steamId))
             {
                 advancedStats[steamId] = new AdvancedPlayerStats();
             }
         }
 
-        // Count alive players
         UpdateAliveCounts();
     }
 
@@ -193,13 +189,11 @@ public partial class MatchZy
 
         totalRoundsPlayed++;
 
-        // Process clutch result if one was in progress
         if (clutchInProgress && clutchPlayer.HasValue)
         {
             ProcessClutchResult(winnerTeam);
         }
 
-        // Calculate KAST for each player
         foreach (var kvp in playerRoundStats)
         {
             var steamId = kvp.Key;
@@ -385,13 +379,11 @@ public partial class MatchZy
         if (assistedFlash && !isTeamKill && assister != null && assister.IsValid && TracksAdvancedStats(assister) && assister.TeamNum != victim.TeamNum)
             AdvancedStatsFor(AdvancedStatsKey(assister)).FlashAssists++;
 
-        // Mark player as dead this round
         if (playerRoundStats.TryGetValue(victimSteamId, out var victimRoundStats))
         {
             victimRoundStats.Survived = false;
         }
 
-        // Track the death
         var death = new RoundDeath
         {
             VictimSteamId = victimSteamId,
@@ -411,7 +403,6 @@ public partial class MatchZy
         {
             roundFirstKillOccurred = true;
 
-            // Mark opening death
             if (playerRoundStats.TryGetValue(victimSteamId, out var vrs))
             {
                 vrs.WasOpeningDeath = true;
@@ -421,7 +412,6 @@ public partial class MatchZy
             else if (victimTracked && victimTeam == CsTeam.CounterTerrorist)
                 AdvancedStatsFor(victimSteamId).FirstDeathsCT++;
 
-            // Mark opening kill
             if (death.KillerSteamId.HasValue && playerRoundStats.TryGetValue(death.KillerSteamId.Value, out var krs))
             {
                 krs.WasOpeningKill = true;
@@ -466,15 +456,12 @@ public partial class MatchZy
 
             if (tradedDeath != null)
             {
-                // This is a trade kill!
                 tradedDeath.WasTraded = true;
                 lastDeathWasTradeKill = true;
 
-                // Mark the killer's trade kill stat
                 if (attackerTracked)
                     AdvancedStatsFor(killerSteamId).TradeKills++;
 
-                // Mark the traded player's round stats
                 if (playerRoundStats.TryGetValue(killerSteamId, out var traderRoundStats))
                     traderRoundStats.TradeKills++;
                 if (playerRoundStats.TryGetValue(tradedDeath.VictimSteamId, out var tradedPlayerStats))
@@ -482,14 +469,12 @@ public partial class MatchZy
                     tradedPlayerStats.WasTraded = true;
                 }
 
-                // Update their traded deaths count
                 if (advancedStats.TryGetValue(tradedDeath.VictimSteamId, out var tradedStats))
                 {
                     tradedStats.TradedDeaths++;
                 }
             }
 
-            // Mark that killer got a kill this round
             if (playerRoundStats.TryGetValue(killerSteamId, out var killerRoundStats))
             {
                 killerRoundStats.GotKill = true;
@@ -511,10 +496,8 @@ public partial class MatchZy
             }
         }
 
-        // Add death to round deaths list
         roundDeaths.Add(death);
 
-        // Update alive counts and check for clutch
         UpdateAliveCounts();
         CheckClutchSituation(victimTeam);
     }
@@ -574,13 +557,11 @@ public partial class MatchZy
 
         if (aliveT == 1 && aliveCT > 0)
         {
-            // T is clutching
             clutcher = Utilities.GetPlayers().FirstOrDefault(p => p != null && p.IsValid && !p.IsHLTV && TracksAdvancedStats(p) && !IsMatchCoach(p) && p.TeamNum == (int)CsTeam.Terrorist && p.PlayerPawn?.Value != null && p.PlayerPawn.Value.Health > 0);
             opponents = aliveCT;
         }
         else if (aliveCT == 1 && aliveT > 0)
         {
-            // CT is clutching
             clutcher = Utilities.GetPlayers().FirstOrDefault(p => p != null && p.IsValid && !p.IsHLTV && TracksAdvancedStats(p) && !IsMatchCoach(p) && p.TeamNum == (int)CsTeam.CounterTerrorist && p.PlayerPawn?.Value != null && p.PlayerPawn.Value.Health > 0);
             opponents = aliveT;
         }
@@ -591,7 +572,6 @@ public partial class MatchZy
             clutchPlayer = AdvancedStatsKey(clutcher);
             clutchOpponents = opponents;
 
-            // Record clutch attempt
             var stats = AdvancedStatsFor(clutchPlayer.Value);
             switch (opponents)
             {
@@ -816,8 +796,6 @@ public partial class MatchZy
 
             string json = JsonSerializer.Serialize(matchStats, options);
             await File.WriteAllTextAsync(statsPath, json);
-
-            //Log($"[AdvancedStats] Match stats exported to: {statsPath}");
         }
         catch (Exception ex)
         {

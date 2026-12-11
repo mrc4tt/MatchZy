@@ -144,7 +144,6 @@ public partial class MatchZy
             }
 
 
-            // Set ready status based on game state
             if (readyAvailable && !matchStarted)
             {
                 playerReadyStatus[userId] = (matchConfig.MinPlayersToReady == -1);
@@ -166,7 +165,6 @@ public partial class MatchZy
             // then skipped so an admin gets one line instead of two.
             bool adminModeLineShown = false;
 
-            // First player connection handling
             if (GetRealPlayersCount() == 1)
             {
                 if (readyAvailable && !matchStarted)
@@ -380,7 +378,6 @@ public partial class MatchZy
             // valid, or a reconnect into this slot became an unfiltered engine coach.
             try { OnSpectatorCoachDisconnect(player); } catch (Exception e) { Log($"[EventPlayerDisconnect] spectator coach cleanup: {e.Message}"); }
 
-            // Cleanup practice mode data
             noFlashList.Remove(userId);
             lastGrenadesData.Remove(userId);
             lastGrenadeBackCursor.Remove(userId);
@@ -423,11 +420,6 @@ public partial class MatchZy
     {
         // EventCsWinPanelRound has stopped firing after Arms Race update, hence we handle knife round winner in EventRoundEnd.
 
-        // Log($"[EventCsWinPanelRound PRE] finalEvent: {@event.FinalEvent}");
-        // if (isKnifeRound && matchStarted)
-        // {
-        //     HandleKnifeWinner(@event);
-        // }
         return HookResult.Continue;
     }
 
@@ -1045,10 +1037,8 @@ public partial class MatchZy
 
             int userId = player.UserId.Value;
 
-            // Toggle ready status when player pings
             if (playerReadyStatus.TryGetValue(userId, out bool currentStatus))
             {
-                // Toggle the ready status
                 playerReadyStatus[userId] = !currentStatus;
                 _readyStatusDirty = true;
 
@@ -1074,7 +1064,6 @@ public partial class MatchZy
                     PrintToPlayerChat(player, Localizer.ForPlayer(player, "matchzy.ready.markedunready"));
                 }
 
-                // Check if all players are ready to start the match
                 AddTimer(afterReadyDelay, () => CheckLiveRequired());
             }
 
