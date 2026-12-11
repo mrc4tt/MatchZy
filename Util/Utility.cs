@@ -3529,6 +3529,7 @@ namespace MatchZy
                         Reason = @event.Reason,
                         RoundTime = LiveRoundTimeMs(),
                         Winner = winner,
+                        BombSite = RoundEndBombSite(),
                         StatsTeam1 = BuildStatsTeam(matchzyTeam1, t1score, playerStatsListTeam1),
                         StatsTeam2 = BuildStatsTeam(matchzyTeam2, t2score, playerStatsListTeam2),
                     };

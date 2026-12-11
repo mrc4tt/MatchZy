@@ -270,7 +270,10 @@ public partial class MatchZy
         if (victim == null || !victim.IsValid || attacker == null || !attacker.IsValid || !TracksAdvancedStats(attacker))
             return;
         if (attacker != victim && attacker.TeamNum == victim.TeamNum)
-            AdvancedStatsFor(AdvancedStatsKey(attacker)).FriendliesFlashed++;
+        {
+            if (duration >= friendlyFlashMinDuration.Value)
+                AdvancedStatsFor(AdvancedStatsKey(attacker)).FriendliesFlashed++;
+        }
         // Only a victim playing on a side: a spectator or coach is not an enemy.
         else if (attacker.TeamNum != victim.TeamNum && victim.TeamNum is (2 or 3) && attacker.TeamNum is (2 or 3) && !IsMatchCoach(victim))
             AdvancedStatsFor(AdvancedStatsKey(attacker)).EnemyBlindTime += duration;
@@ -635,12 +638,6 @@ public partial class MatchZy
                     stats.Clutch1v5Wins++;
                     break;
             }
-
-            //Log($"[AdvancedStats] Clutch WON: {clutcherPlayer.PlayerName} 1v{clutchOpponents}");
-        }
-        else
-        {
-            //Log($"[AdvancedStats] Clutch LOST: {clutcherPlayer.PlayerName} 1v{clutchOpponents}");
         }
     }
 
