@@ -502,6 +502,98 @@ namespace MatchZy
             return null;
         }
 
+        private void DrawReplayGun(CCSPlayerController bot, PathReplayState state, string gun)
+        {
+            if (state.DrawnFor < state.NextThrow && state.HolsterAt < 0 && !SwitchWeaponNative(bot, gun))
+                EquipWeaponByName(bot, gun);
+        }
+
+        // Hands the bot a recorded gun. A pistol or primary replaces what the bot holds in that
+        // slot. The old gun goes with entity-IO Kill (never Remove()), which the engine runs later
+        // in the frame: a give in the same frame still finds the slot taken, so the new gun fell
+        // to the floor and the bot picked it up a moment later. The give therefore waits until
+        // the old gun is gone.
+        private void GiveReplayGun(CCSPlayerController bot, CCSPlayerPawn pawn, PathReplayState state, string gun)
+        {
+            var slotSet = ReplayGunSlot(gun);
+            bool replaced = false;
+            if (slotSet != null && pawn.WeaponServices != null)
+            {
+                List<string>? held = null;
+                foreach (var h in pawn.WeaponServices.MyWeapons)
+                {
+                    var w = h.Value;
+                    if (w != null && w.IsValid && w.DesignerName != gun && slotSet.Contains(w.DesignerName))
+                        (held ??= new()).Add(w.DesignerName);
+                }
+                if (held != null)
+                {
+                    foreach (var name in held.Distinct())
+                        replaced |= RemoveWeaponByName(bot, name);
+                }
+            }
+            if (!replaced)
+            {
+                bot.GiveNamedItem(gun);
+                return;
+            }
+            if (!bot.UserId.HasValue)
+                return;
+            int uid = bot.UserId.Value;
+            Server.NextFrame(() => GiveReplayGunWhenSlotFree(uid, state, gun, ReplayGunGiveTries));
+        }
+
+        private const int ReplayGunGiveTries = 4;
+
+        private static HashSet<string>? ReplayGunSlot(string gun) =>
+            BotPistols.Contains(gun) ? BotPistols : BotPrimaries.Contains(gun) ? BotPrimaries : null;
+
+        private void GiveReplayGunWhenSlotFree(int uid, PathReplayState state, string gun, int triesLeft)
+        {
+            // The replay ended, restarted for another recording, or the bot is gone or dead.
+            if (!isPractice || !activePathReplays.TryGetValue(uid, out var current) || !ReferenceEquals(current, state))
+                return;
+            var bot = Utilities.GetPlayerFromUserid(uid);
+            var pawn = bot?.PlayerPawn.Value;
+            if (!IsPlayerValid(bot) || !bot!.PawnIsAlive || pawn == null || pawn.WeaponServices == null)
+                return;
+            if (!BotOwnsWeapon(pawn, gun))
+            {
+                var slotSet = ReplayGunSlot(gun);
+                bool taken = slotSet != null && pawn.WeaponServices.MyWeapons.Any(h => h.Value != null && h.Value.IsValid && slotSet.Contains(h.Value.DesignerName));
+                if (taken)
+                {
+                    if (triesLeft > 0)
+                        Server.NextFrame(() => GiveReplayGunWhenSlotFree(uid, state, gun, triesLeft - 1));
+                    return;
+                }
+                bot.GiveNamedItem(gun);
+            }
+            if (state.Gun == gun)
+                DrawReplayGun(bot, state, gun);
+        }
+
+        // At the first frame: the bot gets the first recorded pistol and the first recorded primary,
+        // so the switch to it later in the path is a plain weapon switch and not a give in the
+        // middle of the replay. Guns recorded later in the same slot are still handed over when the
+        // path reaches them.
+        private void PrepareReplayLoadout(CCSPlayerController bot, CCSPlayerPawn pawn, PathReplayState state, List<(int Frame, string Weapon)> weapons)
+        {
+            string? pistol = null;
+            string? primary = null;
+            foreach (var (_, gun) in weapons)
+            {
+                if (pistol == null && BotPistols.Contains(gun))
+                    pistol = gun;
+                else if (primary == null && BotPrimaries.Contains(gun))
+                    primary = gun;
+            }
+            if (pistol != null && !BotOwnsWeapon(pawn, pistol))
+                GiveReplayGun(bot, pawn, state, pistol);
+            if (primary != null && !BotOwnsWeapon(pawn, primary))
+                GiveReplayGun(bot, pawn, state, primary);
+        }
+
         private List<int>? _replayDoneList;
 
         private void StepPathReplays()
@@ -556,6 +648,10 @@ namespace MatchZy
                 }
 
                 var weapons = state.Recording.Weapons;
+                if (frameIndex == 0)
+                    PrepareReplayLoadout(bot, pawn, state, weapons);
+
+                // The recorded gun changes, when the bot owns that gun and holds no replay grenade.
                 while (state.NextWeapon < weapons.Count && weapons[state.NextWeapon].Frame <= frameIndex)
                 {
                     string gun = weapons[state.NextWeapon++].Weapon;
@@ -569,11 +665,13 @@ namespace MatchZy
                         else if (IsKnifeClassname(gun) || gun == "weapon_c4")
                             continue;
                         else
-                            bot.GiveNamedItem(gun);
+                            GiveReplayGun(bot, pawn, state, gun);
                     }
                     state.Gun = gun;
-                    if (state.DrawnFor < state.NextThrow && state.HolsterAt < 0 && !SwitchWeaponNative(bot, gun))
-                        EquipWeaponByName(bot, gun);
+                    // A gun that replaces another one arrives a frame later (GiveReplayGun), and
+                    // is drawn there.
+                    if (BotOwnsWeapon(pawn, gun))
+                        DrawReplayGun(bot, state, gun);
                 }
 
                 // The recorded trigger, while the bot holds a gun or knife (not a replay grenade:
@@ -617,11 +715,15 @@ namespace MatchZy
             }
             if (_replayDoneList == null || _replayDoneList.Count == 0)
                 return;
+            bool stratRoleEnded = false;
             foreach (int uid in _replayDoneList)
             {
                 bool stratRole = activePathReplays.TryGetValue(uid, out var done) && done.StratRole;
+                stratRoleEnded |= stratRole;
                 EndPathReplay(uid, announce: !stratRole, kickBot: !stratRole);
             }
+            if (stratRoleEnded)
+                EndStratPlaybackWhenAllDone();
         }
 
         // One replay step. The body gets yaw only (a pitched teleport tilts the model, issue #10).

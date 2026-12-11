@@ -106,26 +106,21 @@ namespace MatchZy
         }
 
         // Practice bots are teleported and respawned all the time, and each move clears the
-        // bot's lag compensation history. A shot at such a bot within the next few ticks makes
-        // the engine print a 15 line "No valid positions in history for BacktrackPlayer" report
-        // on its LagCompensation logging channel. Harmless there, so the channel is not echoed
-        // while practice is on. Matches keep the engine default.
-        private bool _lagCompLogQuiet;
-        private bool _lagCompChannelMissingLogged;
+        // bot's lag compensation history. A shot at such a bot within the next ~10 ticks makes
+        // the engine print a 15 line "No valid positions in history for BacktrackPlayer" report.
+        // Harmless there, so the channel is not echoed while practice is on. Matches keep the
+        // engine default. The report is printed on the engine's "Shooting" logging channel
+        // (read from libserver.so: the channel id the message is logged with is registered
+        // under that name); "LagCompensation" is not a logging channel, which is why an earlier
+        // version of this never found it. Best effort: nothing happens when the channel is gone.
+        private bool _shootingLogQuiet;
 
-        private void QuietLagCompensationLog(bool quiet)
+        private void QuietShootingLog(bool quiet)
         {
-            if (_lagCompLogQuiet == quiet)
+            if (_shootingLogQuiet == quiet)
                 return;
-            if (Tier0Logging.SetChannelFlag("LagCompensation", Tier0Logging.LCF_DO_NOT_ECHO, quiet))
-            {
-                _lagCompLogQuiet = quiet;
-            }
-            else if (!_lagCompChannelMissingLogged)
-            {
-                _lagCompChannelMissingLogged = true;
-                Log("[Practice] LagCompensation logging channel not found; its console lines stay visible.");
-            }
+            if (Tier0Logging.SetChannelFlag("Shooting", Tier0Logging.LCF_DO_NOT_ECHO, quiet))
+                _shootingLogQuiet = quiet;
         }
     }
 }

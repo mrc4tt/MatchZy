@@ -296,7 +296,7 @@ namespace MatchZy
             // Practice manages its own bots; clear any warmup aim-bots first.
             KillWarmupBots();
             isPractice = true;
-            QuietLagCompensationLog(true);
+            QuietShootingLog(true);
             isDryRun = false;
             isWarmup = false;
             readyAvailable = false;
@@ -372,7 +372,14 @@ namespace MatchZy
             AddTimer(1.5f, () => { if (isPractice) WarmSpawnFloorCache(); }, TimerFlags.STOP_ON_MAPCHANGE);
             AddTimer(2.0f, StartXrayDefault, TimerFlags.STOP_ON_MAPCHANGE);
             if (spawnMarkersEnabledDefault.Value)
-                AddTimer(2.0f, () => { if (isPractice) ShowAllSpawnMarkers(); }, TimerFlags.STOP_ON_MAPCHANGE);
+            {
+                // Drawn on the next frame, so the boxes are there when practice is. They used to
+                // come 2 seconds later. The practice cfg restarts the round a moment after this
+                // (mp_warmup_end); should that restart take the marker entities with it, they are
+                // drawn again, unless the player hid them in the meantime.
+                Server.NextFrame(() => { if (isPractice) ShowAllSpawnMarkers(); });
+                AddTimer(2.0f, () => { if (isPractice && spawnMarkersActive && !SpawnMarkerEntitiesAlive()) ShowAllSpawnMarkers(); }, TimerFlags.STOP_ON_MAPCHANGE);
+            }
             // Not in this frame: the practice cfg above runs on a later frame, and every notify cvar
             // it changes prints "Server cvar ... changed" to chat, which pushed the first help lines
             // out of the chat window. Send the list once that burst is over.
@@ -482,7 +489,7 @@ namespace MatchZy
                     {
                         // Route through TeleportUpright so a steep spawn angle doesn't tilt the
                         // whole body (issue MatchZy-Enhanced#8).
-                        TeleportUpright(player, spawnsData[teamNum][spawnNumber].PlayerPosition, spawnsData[teamNum][spawnNumber].PlayerAngle);
+                        TeleportUpright(player, SpawnStandPosition(spawnsData[teamNum][spawnNumber].PlayerPosition), spawnsData[teamNum][spawnNumber].PlayerAngle);
                         ArmSmokeSpawnTimer(player);
                     }
                     ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.pm.movedtospawn", $"{spawnNumber + 1}/{spawnsData[teamNum].Count}"));
@@ -1090,6 +1097,8 @@ namespace MatchZy
         // spawnMarkerMaxFloorDrop below/above it (a different floor level is not this spawn's floor).
         const float spawnMarkerNavSearchDistance = 128.0f;
         const float spawnMarkerMaxFloorDrop = 32.0f;
+        const float spawnMarkerMinTraceDrop = 1.5f;
+        const float spawnMarkerMaxTraceDrop = 256.0f;
         // Standing inside a box (this far up from its floor) + USE snaps onto that spawn.
         const float spawnMarkerStandInHeight = SpawnPickLogic.StandInHeight;
 
@@ -1210,18 +1219,58 @@ namespace MatchZy
             if (spawnFloorZCache.TryGetValue(key, out float cached))
                 return cached;
             float floorZ = spawn.Z;
+            // A player-sized box dropped from the spawn point lands where a spawning player
+            // stands. Mappers put spawn entities well above a sloped floor (T spawn on de_dust2),
+            // and the nav lookup below gave up on those (more than spawnMarkerMaxFloorDrop away,
+            // or the closest point of a sloped area is not the one straight below), so the box
+            // and the number hung in the air.
+            try
+            {
+                if (FinderPlayerDrop(new System.Numerics.Vector3(spawn.X, spawn.Y, spawn.Z), null, out var feet, out _))
+                {
+                    float drop = spawn.Z + 2f - feet.Z;
+                    // Less than that: the drop started inside something (a player standing on the
+                    // spawn). Not cached, so the next .showspawns measures again.
+                    if (drop < spawnMarkerMinTraceDrop)
+                        return NavOrSpawnFloorZ(spawn);
+                    if (drop <= spawnMarkerMaxTraceDrop)
+                    {
+                        spawnFloorZCache[key] = feet.Z;
+                        return feet.Z;
+                    }
+                }
+            }
+            catch
+            {
+                // CounterStrikeSharp build without the trace API: the nav lookup below.
+            }
+            floorZ = NavOrSpawnFloorZ(spawn);
+            spawnFloorZCache[key] = floorZ;
+            return floorZ;
+        }
+
+        // Where a player stands on this spawn. Spawn entities can sit well above the floor (the
+        // engine lets a spawning player fall during freeze time), so a teleport to the entity
+        // origin left the player in the air above the .showspawns box.
+        private static Vector SpawnStandPosition(Vector spawn)
+        {
+            float floorZ = SpawnMarkerFloorZ(spawn);
+            return floorZ < spawn.Z ? new Vector(spawn.X, spawn.Y, floorZ + 1.0f) : spawn;
+        }
+
+        private static float NavOrSpawnFloorZ(Vector spawn)
+        {
             try
             {
                 float? navZ = NavFloorZ(spawn.X, spawn.Y, spawn.Z);
                 if (navZ.HasValue && Math.Abs(navZ.Value - spawn.Z) <= spawnMarkerMaxFloorDrop)
-                    floorZ = navZ.Value;
+                    return navZ.Value;
             }
             catch
             {
                 // Missing nav API or no nav mesh: keep the spawn origin.
             }
-            spawnFloorZCache[key] = floorZ;
-            return floorZ;
+            return spawn.Z;
         }
 
         // Map change: the nav mesh and the spawn positions are the new map's.
@@ -1409,6 +1458,17 @@ namespace MatchZy
         // entity handles (index + serial) so a stale entry after a map change resolves to null
         // instead of a dangling pointer.
         readonly List<uint> spawnMarkerEntities = new();
+
+        private bool SpawnMarkerEntitiesAlive()
+        {
+            foreach (uint raw in spawnMarkerEntities)
+            {
+                var ent = new CHandle<CBaseEntity>(raw).Value;
+                if (ent == null || !ent.IsValid)
+                    return false;
+            }
+            return spawnMarkerEntities.Count > 0;
+        }
 
         public void RemoveSpawnBeams()
         {
@@ -4333,7 +4393,7 @@ namespace MatchZy
             // A .bot still waiting for its bot holds the quota think (HoldBotQuotaAdds).
             ReleaseBotQuotaAdds();
             RestorePracticeTeamSize();
-            QuietLagCompensationLog(false);
+            QuietShootingLog(false);
             // .bot / .botshoot set bot_stop/bot_freeze/bot_zombie 1 and bot_dont_shoot 1. They are cheat
             // cvars, so they can only be reset while sv_cheats is still on (same as LeaveModeOnUnload);
             // left at 1 the warmup and match bots stood still and never fired. bot_difficulty is left
@@ -5335,13 +5395,13 @@ namespace MatchZy
             var ctSpawns = spawnsData[(byte)CsTeam.CounterTerrorist];
             for (int i = 0; i < ctSpawns.Count; i++)
             {
-                ShowSpawnMarker(ctSpawns[i], Color.DeepSkyBlue, i + 1, "CT");
+                ShowSpawnMarker(ctSpawns[i], Color.DodgerBlue, i + 1, "CT");
                 activeSpawnMarkers.Add(ctSpawns[i]);
             }
             var tSpawns = spawnsData[(byte)CsTeam.Terrorist];
             for (int i = 0; i < tSpawns.Count; i++)
             {
-                ShowSpawnMarker(tSpawns[i], Color.Orange, i + 1, "T");
+                ShowSpawnMarker(tSpawns[i], Color.Red, i + 1, "T");
                 activeSpawnMarkers.Add(tSpawns[i]);
             }
             // Arm the +use teleport now that markers are drawn.
@@ -5382,7 +5442,7 @@ namespace MatchZy
             {
                 if (!IsPlayerValid(player))
                     return;
-                TeleportUpright(player, target.PlayerPosition, target.PlayerAngle);
+                TeleportUpright(player, SpawnStandPosition(target.PlayerPosition), target.PlayerAngle);
                 ArmSmokeSpawnTimer(player);
             });
         }
@@ -5542,7 +5602,7 @@ namespace MatchZy
 
             if (closestIndex < 0)
                 return;
-            TeleportUpright(player, teamSpawns[closestIndex].PlayerPosition, teamSpawns[closestIndex].PlayerAngle);
+            TeleportUpright(player, SpawnStandPosition(teamSpawns[closestIndex].PlayerPosition), teamSpawns[closestIndex].PlayerAngle);
         }
 
         public void TeleportPlayerToWorstSpawn(CCSPlayerController player, byte teamNum)
@@ -5575,7 +5635,7 @@ namespace MatchZy
 
             if (farthestIndex < 0)
                 return;
-            TeleportUpright(player, teamSpawns[farthestIndex].PlayerPosition, teamSpawns[farthestIndex].PlayerAngle);
+            TeleportUpright(player, SpawnStandPosition(teamSpawns[farthestIndex].PlayerPosition), teamSpawns[farthestIndex].PlayerAngle);
         }
     }
 }

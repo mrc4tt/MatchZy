@@ -125,6 +125,9 @@ namespace MatchZy
                 if (!victim.IsBot && savedPlayerLocationData.ContainsKey(uid))
                     respawnAtSavedLocation.Add(uid);
 
+                if (victim.IsBot)
+                    RemoveDroppedBotWeapons(victim);
+
                 if (victim.IsBot && botRespawnEnabled)
                 {
                     bool tracked;
@@ -160,6 +163,40 @@ namespace MatchZy
                 Log($"[PracticeDeath FATAL] {e.Message}");
             }
             return HookResult.Continue;
+        }
+
+        // A killed practice bot leaves nothing on the floor: its gun (a .botgun AWP, a replay
+        // loadout) was picked up by the next bot or player walking past. Players keep the server's
+        // own mp_death_drop_gun. The guns are found a frame later, once the engine has dropped
+        // them, by their previous owner, and go with entity-IO Kill (never Remove()).
+        private void RemoveDroppedBotWeapons(CCSPlayerController bot)
+        {
+            var pawn = bot.PlayerPawn.Value;
+            if (pawn == null || !pawn.IsValid)
+                return;
+            uint pawnRaw = pawn.EntityHandle.Raw;
+            Server.NextFrame(() =>
+            {
+                if (!isPractice)
+                    return;
+                try
+                {
+                    foreach (var ent in Utilities.GetAllEntities())
+                    {
+                        if (ent == null || !ent.IsValid || ent.DesignerName == "weapon_c4"
+                            || !ent.DesignerName.StartsWith("weapon_", StringComparison.Ordinal))
+                            continue;
+                        var weapon = ent.As<CCSWeaponBase>();
+                        if (weapon.OwnerEntity.IsValid || weapon.PrevOwner.Raw != pawnRaw)
+                            continue;
+                        weapon.AcceptInput("Kill");
+                    }
+                }
+                catch (Exception e)
+                {
+                    Log($"[RemoveDroppedBotWeapons] {e.Message}");
+                }
+            });
         }
 
         private HookResult OnPracticeSpawnPost(EventPlayerSpawn @event, GameEventInfo info)
