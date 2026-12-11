@@ -609,6 +609,7 @@ public partial class MatchZy
         {
             // A new round has no planted bomb: the cached site must not leak into this round.
             plantedBombSite = null;
+            RestorePracticeMarkersAfterRoundRestart();
             // The engine swapped the teams in the restart that started this round.
             teamSidesAheadOfEngine = false;
             // "Game commencing": a match that went live with an empty team (players joined later,

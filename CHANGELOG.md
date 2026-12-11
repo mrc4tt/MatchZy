@@ -6,6 +6,7 @@ Based on [MatchZy](https://github.com/shobhit-pathak/MatchZy) by Shobhit Pathak,
 
 #### December 11, 2026
 
+- Fixed the `.showspawns` boxes and the `.shownades` markers being gone after `.rs` / `.rr` in practice: the round restart removed them while they still counted as shown. They are drawn again when the new round starts.
 - `.strat` removes its bots when the last role has reached the end of its path. Before, they stood at their end positions until `.strat stop`. A bot whose path is shorter still waits for the others.
 - Practice with `.shownades` markers up: the server no longer works out on every tick, for every player, which markers match the grenade in hand. That is kept until the markers change, which removes a steady stream of small allocations (frame hitches with 100+ lineups shown).
 - Matches with a coach: two small per-tick allocations are gone (the bot takeover guard and the stuck bomb check).

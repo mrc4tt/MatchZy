@@ -1459,6 +1459,40 @@ namespace MatchZy
         // instead of a dangling pointer.
         readonly List<uint> spawnMarkerEntities = new();
 
+        // A round restart (.rs / .rr, mp_restartgame) cleans up the map and takes the beams, world
+        // texts and glow props of the practice markers with it, while the plugin still had them
+        // down as shown: no boxes, and E on a spawn did nothing visible. Drawn again when the
+        // new round starts, only when they were on and their entities are gone.
+        private void RestorePracticeMarkersAfterRoundRestart()
+        {
+            if (!isPractice || isDryRun || (!spawnMarkersActive && !grenadeLibraryActive))
+                return;
+            Server.NextFrame(RedrawLostPracticeMarkers);
+            // Once more shortly after, for a cleanup that lands a few frames behind the event.
+            AddTimer(0.5f, RedrawLostPracticeMarkers, TimerFlags.STOP_ON_MAPCHANGE);
+        }
+
+        private void RedrawLostPracticeMarkers()
+        {
+            if (!isPractice || isDryRun)
+                return;
+            try
+            {
+                if (spawnMarkersActive && !SpawnMarkerEntitiesAlive())
+                    ShowAllSpawnMarkers(keepNadeMarkers: true);
+                if (grenadeLibraryActive && nadeMarkerEntities.Any(e => e == null || !e.IsValid))
+                {
+                    var viewer = Utilities.GetPlayers().FirstOrDefault(p => IsPlayerValid(p) && _nadeViewers.Contains(p.SteamID));
+                    if (viewer != null)
+                        RefreshNadeMarkersIfActive(viewer);
+                }
+            }
+            catch (Exception e)
+            {
+                Log($"[PracticeMarkers] redraw after round restart: {e.Message}");
+            }
+        }
+
         private bool SpawnMarkerEntitiesAlive()
         {
             foreach (uint raw in spawnMarkerEntities)
@@ -1470,7 +1504,7 @@ namespace MatchZy
             return spawnMarkerEntities.Count > 0;
         }
 
-        public void RemoveSpawnBeams()
+        private void ClearSpawnMarkerEntities()
         {
             foreach (uint raw in spawnMarkerEntities)
             {
@@ -1480,7 +1514,13 @@ namespace MatchZy
             }
             spawnMarkerEntities.Clear();
             spawnMarkerVisuals.Clear();
+            activeSpawnMarkers.Clear();
             StopSpawnMarkerHover();
+        }
+
+        public void RemoveSpawnBeams()
+        {
+            ClearSpawnMarkerEntities();
             // Full teardown: also disarm the +use interaction. Every mode-transition path
             // (match start, prac restart, sleep, map change) already calls RemoveSpawnBeams,
             // so folding the flag/list reset here disarms interaction on all of them.
@@ -5386,9 +5426,14 @@ namespace MatchZy
 
         // Draws the numbered box at every competitive spawn and arms the USE teleport. Also used at
         // practice start when matchzy_spawn_markers_enabled_default is on.
-        public void ShowAllSpawnMarkers()
+        // keepNadeMarkers: the redraw after a round restart. RemoveSpawnBeams also takes the
+        // .shownades markers down, which that redraw has to leave alone.
+        public void ShowAllSpawnMarkers(bool keepNadeMarkers = false)
         {
-            RemoveSpawnBeams();   // clears the flag + list too
+            if (keepNadeMarkers)
+                ClearSpawnMarkerEntities();
+            else
+                RemoveSpawnBeams();   // clears the flag + list too
             if (spawnsData.Values.Any(list => list.Count == 0))
                 GetSpawns();
             // Numbered like .spawn / .ctspawn / .tspawn: 1-based index into the team's list.

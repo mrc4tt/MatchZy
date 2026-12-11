@@ -10,6 +10,7 @@ A short summary of each release. The [full changelog](changelog.md) has the deta
 - **Changed:** `.strat` removes its bots once the last role has finished; before, they stood there until `.strat stop`.
 - **Changed:** `.showspawns` boxes are there the moment practice starts, T spawns are red and CT spawns blue, and `.spawn` / E on a box put you on the floor instead of in the air above it.
 - **Changed:** A killed practice bot no longer leaves its guns and grenades on the floor.
+- **Fixed:** `.showspawns` boxes and `.shownades` markers were gone after `.rs` / `.rr` in practice.
 - **Fixed:** `.botgun` left the bot with empty hands and the new gun on its back.
 - **Fixed:** Practice no longer fills the server console with "No valid positions in history for BacktrackPlayer" reports when you shoot a bot.
 - **Fixed:** `.showspawns` boxes and numbers hung in the air at spawn points above a sloped floor (T spawn on de_dust2).
