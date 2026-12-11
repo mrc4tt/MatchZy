@@ -283,6 +283,35 @@ public partial class MatchZy
         }
     }
 
+    // Player stats reach matchzy_stats_players at round_end, for the players in playerData. A
+    // leaving player is removed from playerData without a write, so the kills and the death of
+    // the round they left in were lost when no later round_end wrote their row again: the map's
+    // last round, or a player who did not come back. Write the row while the controller still
+    // has its scoreboard stats.
+    private void WriteLeavingPlayerStats(CCSPlayerController player, int userId)
+    {
+        try
+        {
+            if (!isMatchLive || currentMapFinished || liveMatchId == -1)
+                return;
+            if (player.IsBot || player.IsHLTV || !playerData.ContainsKey(userId))
+                return;
+
+            var (playerStats, _, _) = GetPlayerStatsDict();
+            if (!playerStats.TryGetValue(player.SteamID, out var leavingStats))
+                return;
+
+            long matchId = liveMatchId;
+            int mapNumber = matchConfig.CurrentMapNumber;
+            var row = new Dictionary<long, Dictionary<string, object>> { [(long)player.SteamID] = leavingStats };
+            Task.Run(() => database.UpdatePlayerStatsAsync(matchId, mapNumber, row));
+        }
+        catch (Exception e)
+        {
+            Log($"[WriteLeavingPlayerStats FATAL] {e.Message}");
+        }
+    }
+
     public HookResult EventPlayerDisconnectHandler(EventPlayerDisconnect @event, GameEventInfo info)
     {
         try
@@ -360,6 +389,7 @@ public partial class MatchZy
             }
             _readyStatusDirty = true;
 
+            WriteLeavingPlayerStats(player, userId);
             playerData.Remove(userId);
             infernoStartTimes.Remove(userId);
 
