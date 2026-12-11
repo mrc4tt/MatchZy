@@ -62,7 +62,36 @@ namespace MatchZy
             landingHeld.TryGetValue(slot, out string? held);
             if (landingCovered.Contains(g))
                 return landingSelected.TryGetValue(slot, out var picked) && picked.Groups.Contains(g);
-            return held == null || g.Lineups.Any(lu => LineupKind(lu.Type) == held);
+            return held == null || !NadeGroupsWithoutKind(held).Contains(g);
+        }
+
+        // The marker groups with no lineup of this grenade kind, worked out once per kind and kept
+        // until the markers change. The transmit filter below runs for every viewer on every tick:
+        // asking each group again (a LINQ Any with a closure, and a trimmed lower-case copy of
+        // every lineup type) allocated thousands of objects a second with 100+ groups shown.
+        private readonly Dictionary<string, HashSet<NadeMarkerGroup>> _nadeKindHidden = new(StringComparer.Ordinal);
+
+        private HashSet<NadeMarkerGroup> NadeGroupsWithoutKind(string kind)
+        {
+            if (_nadeKindHidden.TryGetValue(kind, out var hidden))
+                return hidden;
+            hidden = new HashSet<NadeMarkerGroup>();
+            foreach (var g in activeNadeGroups)
+            {
+                bool has = false;
+                foreach (var lu in g.Lineups)
+                {
+                    if (LineupKind(lu.Type) == kind)
+                    {
+                        has = true;
+                        break;
+                    }
+                }
+                if (!has)
+                    hidden.Add(g);
+            }
+            _nadeKindHidden[kind] = hidden;
+            return hidden;
         }
 
         // Called from the library's CheckTransmit for a viewer: takes out what this viewer should
@@ -74,6 +103,7 @@ namespace MatchZy
             landingHeld.TryGetValue(slot, out string? held);
             landingSelected.TryGetValue(slot, out var picked);
             var list = info.TransmitEntities;
+            var withoutHeld = held != null ? NadeGroupsWithoutKind(held) : null;
             foreach (var spot in landingSpots)
             {
                 if (held == null || spot.Kind == held)
@@ -85,7 +115,7 @@ namespace MatchZy
             {
                 bool show = landingCovered.Contains(g)
                     ? picked != null && picked.Groups.Contains(g)
-                    : held == null || g.Lineups.Any(lu => LineupKind(lu.Type) == held);
+                    : held == null || withoutHeld == null || !withoutHeld.Contains(g);
                 if (!show && g.Glow != null && g.Glow.IsValid)
                     list.Remove(g.Glow);
             }

@@ -310,6 +310,7 @@ namespace MatchZy
                     }
                 }
                 activeNadeGroups.AddRange(groups);
+                _nadeKindHidden.Clear();
                 DrawLandingSpots(lineups);
                 grenadeLibraryActive = true;
                 _nadeViewers.Add(player!.SteamID);
@@ -372,6 +373,7 @@ namespace MatchZy
                 foreach (var g in groups)
                     DrawNadeMarkerGroup(g);
                 activeNadeGroups.AddRange(groups);
+                _nadeKindHidden.Clear();
                 DrawLandingSpots(lineups);
                 grenadeLibraryActive = lineups.Count > 0;
                 SetNadeTransmitListener(grenadeLibraryActive);
@@ -450,6 +452,7 @@ namespace MatchZy
             _nadeViewers.Clear();
             _nadeViewerFilters.Clear();
             _nadeFilterHidden.Clear();
+            _nadeKindHidden.Clear();
             grenadeLibraryActive = false;
             SetNadeTransmitListener(false);
         }
@@ -470,6 +473,7 @@ namespace MatchZy
             _nadeViewers.Clear();
             _nadeViewerFilters.Clear();
             _nadeFilterHidden.Clear();
+            _nadeKindHidden.Clear();
             grenadeLibraryActive = false;
             SetNadeTransmitListener(false);
             spawnMarkerEntities.Clear();

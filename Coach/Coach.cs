@@ -1219,7 +1219,8 @@ public partial class MatchZy
     {
         try
         {
-            if (!matchStarted || GetAllCoaches().Count == 0)
+            // Counted first: no coach set is built twice a second in a match without coaches.
+            if (!matchStarted || matchzyTeam1.coach.Count + matchzyTeam2.coach.Count == 0)
             {
                 stuckBombSince.Clear();
                 return;
