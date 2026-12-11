@@ -2,6 +2,19 @@
 
 A short summary of each release. The [full changelog](changelog.md) has the details and background for every change.
 
+## 1.0.33 <small>December 11, 2026</small>
+
+- **New:** `matchzy_friendly_flash_min_duration_seconds` (default `0`): shortest blind time for a team flash to count in `friendlies_flashed`.
+- **New:** `round_end` event carries `bomb_site` (`"a"` / `"b"`, empty without a plant).
+- **Changed:** `.replay` and `.strat` bots start with the recorded pistol and primary instead of getting them in the middle of the replay.
+- **Changed:** `.strat` removes its bots once the last role has finished; before, they stood there until `.strat stop`.
+- **Changed:** `.showspawns` boxes are there the moment practice starts, T spawns are red and CT spawns blue, and `.spawn` / E on a box put you on the floor instead of in the air above it.
+- **Changed:** A killed practice bot no longer leaves its guns and grenades on the floor.
+- **Fixed:** `.botgun` left the bot with empty hands and the new gun on its back.
+- **Fixed:** Practice no longer fills the server console with "No valid positions in history for BacktrackPlayer" reports when you shoot a bot.
+- **Fixed:** `.showspawns` boxes and numbers hung in the air at spawn points above a sloped floor (T spawn on de_dust2).
+- **Fixed:** `matchzy_stats_players` and the stats CSV were 1 or 2 kills short for a player who left the server before the last round of a map ended. Stats are now also written when a player leaves during a live map.
+
 ## 1.0.32 <small>December 9, 2026</small>
 
 !!! warning "Action needed"
@@ -69,11 +82,11 @@ A short summary of each release. The [full changelog](changelog.md) has the deta
 - **Fixed:** A player who reconnects during the knife round or side selection is moved to their team's side.
 - **Fixed:** `get5_status` reports `post_game`, not `live`, from the end of a series until the match is reset.
 
-## 1.0.28 <small>November 23, 2026</small>
-
-- **Removed:** Inspect (F) no longer starts the grenade follow camera in practice; use `.follownade` to pick lineup spots, every throw or off.
-
 ## Older releases
+
+??? note "1.0.28 - November 23, 2026"
+
+    - **Removed:** Inspect (F) no longer starts the grenade follow camera in practice; use `.follownade` to pick lineup spots, every throw or off.
 
 ??? note "1.0.27 - November 22, 2026"
 

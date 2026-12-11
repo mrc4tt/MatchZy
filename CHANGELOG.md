@@ -2,6 +2,24 @@
 
 Based on [MatchZy](https://github.com/shobhit-pathak/MatchZy) by Shobhit Pathak, adapted for CS2 game-server hosting: remote log HTTP API, G5API compatibility, auto changelevel, advanced stats (HLTV 2.0 rating / KAST / clutch / opening duels), a coach system, a pause overhaul, and in-game admin and match-setup menus.
 
+# 1.0.33
+
+#### December 11, 2026
+
+- `.strat` removes its bots when the last role has reached the end of its path. Before, they stood at their end positions until `.strat stop`. A bot whose path is shorter still waits for the others.
+- Practice with `.shownades` markers up: the server no longer works out on every tick, for every player, which markers match the grenade in hand. That is kept until the markers change, which removes a steady stream of small allocations (frame hitches with 100+ lineups shown).
+- Matches with a coach: two small per-tick allocations are gone (the bot takeover guard and the stuck bomb check).
+- Practice: a killed bot no longer leaves its guns and grenades on the floor. Players still drop theirs as the server is set up (`mp_death_drop_gun`).
+- Fixed `.botgun` leaving the bot with empty hands and the new gun on its back: the gun was handed over while the old one still took the slot, so it fell to the floor and was picked up again. The bot now gets the gun once the slot is free and holds it.
+- Practice: the "No valid positions in history for BacktrackPlayer" lag compensation reports no longer fill the server console when you shoot a bot that was just placed or respawned. The earlier attempt looked for the wrong engine logging channel and only logged "LagCompensation logging channel not found".
+- The `.showspawns` boxes are drawn the moment practice starts (`matchzy_spawn_markers_enabled_default`), not 2 seconds later.
+- `.showspawns` draws T spawns in red (was orange) and CT spawns in a deeper blue.
+- Fixed `.showspawns` and `.showbotspawn` boxes and numbers hanging in the air where the map has its spawn points above a sloped floor (T spawn on de_dust2). The floor is now found by dropping a player-sized box from the spawn point, the same way a spawning player lands. `.spawn`, `.bestspawn`, `.worstspawn` and E on a spawn box put the player on that floor instead of in the air above it.
+- `.rec` / `.replay` and `.strat` bots get the first recorded pistol and primary when the replay starts, and a recorded gun replaces the one the bot holds in that slot. Before, the gun was handed over at the moment of the switch, and with the slot taken it landed on the floor while the bot kept its own gun.
+- `round_end` event has a new field `bomb_site`: `"a"` or `"b"`, empty when no bomb was planted in the round.
+- New `matchzy_friendly_flash_min_duration_seconds` (default `0`): the shortest blind time for a flashed teammate to count in `friendlies_flashed`. `0` counts every team flash, as before.
+- Fixed `matchzy_stats_players` and the stats CSV missing the stats of the round a player left in: a kill made in the last round of a map by a player who left before the round ended was in the events and the demo, but not in the database. A player's stats are now also written when they leave during a live map.
+
 # 1.0.32
 
 #### December 9, 2026
