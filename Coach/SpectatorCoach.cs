@@ -38,6 +38,8 @@ public partial class MatchZy
         // Pawn index of the last valid (own team) camera target: a switch that lands on an enemy is
         // moved on to the NEXT teammate after this one, so cycling still walks through the team.
         public uint LastTargetIndex;
+        // Slot of the player that target belonged to: checked first by the per-frame camera lock.
+        public int LastTargetSlot = -1;
         // m_iCoachingTeam value last written in a log line (the write itself is repeated at every
         // round start, the log is not).
         public int LoggedCoachingTeam = -1;
@@ -630,8 +632,10 @@ public partial class MatchZy
         if (_specCoachTransmitHandler != null && specCoachHideEnemies.Value)
             UpdateSpectatorCoachEnemySight(now);
 
+        // Only the hide-enemies paths read the C4 list: without that option this was a walk over
+        // every entity on the server ten times a second for nothing.
         _specCoachC4Indices.Clear();
-        if (any)
+        if (any && specCoachHideEnemies.Value)
         {
             foreach (var c4 in Utilities.FindAllEntitiesByDesignerName<CBasePlayerWeapon>("weapon_c4"))
             {
@@ -726,6 +730,7 @@ public partial class MatchZy
             return;
         try
         {
+            _specCoachGlowTxReady = false;
             List<CCSPlayerController>? players = null;
             foreach ((CCheckTransmitInfo info, CCSPlayerController? receiver) in infoList)
             {
@@ -855,6 +860,16 @@ public partial class MatchZy
     // Reused by LockSpectatorCoachCamera, which runs every frame per coach.
     private readonly List<CCSPlayerPawn> _specCoachMatesBuffer = new();
 
+    // The player in this slot is a living, non-coach player of the side and owns pawn index ti.
+    private bool IsSpectatorCoachTargetSlot(int slot, CsTeam side, uint ti)
+    {
+        var p = Utilities.GetPlayerFromSlot(slot);
+        if (p == null || !p.IsValid || p.TeamNum != (byte)side || !p.PawnIsAlive || IsMatchCoach(p))
+            return false;
+        var pp = p.PlayerPawn.Value;
+        return pp != null && pp.IsValid && pp.Index == ti;
+    }
+
     private void LockSpectatorCoachCamera(CCSPlayerController coach, CsTeam side, SpectatorCoachState state)
     {
         if (side != CsTeam.Terrorist && side != CsTeam.CounterTerrorist)
@@ -880,16 +895,22 @@ public partial class MatchZy
         if (targetEnt != null && targetEnt.IsValid)
         {
             uint ti = targetEnt.Index;
-            // Slot loops rather than Utilities.GetPlayers(): this runs every frame per coach.
+            // Slot loops rather than Utilities.GetPlayers(): this runs every frame per coach. The
+            // slot that matched last frame is tried first: the coach stays on one teammate for
+            // seconds at a time, so the walk over every slot is only needed after a switch.
             int maxSlots = Server.MaxPlayers;
-            for (int slot = 0; slot < maxSlots; slot++)
+            if (state.LastTargetSlot >= 0 && state.LastTargetSlot < maxSlots
+                && IsSpectatorCoachTargetSlot(state.LastTargetSlot, side, ti))
             {
-                var p = Utilities.GetPlayerFromSlot(slot);
-                if (p == null || !p.IsValid || p.TeamNum != (byte)side || !p.PawnIsAlive || IsMatchCoach(p))
-                    continue;
-                var pp = p.PlayerPawn.Value;
-                if (pp != null && pp.IsValid && pp.Index == ti)
+                targetOk = true;
+            }
+            else
+            {
+                for (int slot = 0; slot < maxSlots; slot++)
                 {
+                    if (!IsSpectatorCoachTargetSlot(slot, side, ti))
+                        continue;
+                    state.LastTargetSlot = slot;
                     targetOk = true;
                     break;
                 }
