@@ -813,7 +813,7 @@ namespace MatchZy
             try { ShutdownPracticeExtrasForUnload(unloadTouchEntities); } catch { }
             if (unloadTouchEntities)
             {
-                try { HideNadeMarkers(); } catch { }
+                try { HideNadeMarkers(immediate: true); } catch { }
             }
             try { ShutdownSpectatorCoachesForUnload(unloadTouchEntities); } catch { }
             // The ready-phase "fake warmup" (matchzy_ready_hint_style 1) forces m_bWarmupPeriod off +

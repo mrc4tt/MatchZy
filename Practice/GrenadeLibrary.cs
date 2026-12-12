@@ -295,26 +295,13 @@ namespace MatchZy
                     return;
                 }
                 var groups = GroupLineups(lineups);
-                // Per-group guard: one bad marker draw (e.g. an ArrayTypeMismatchException artifact
-                // from the AcceleratorCSS Harmony tracer hooking generic calls) must not kill the
-                // whole library - draw what we can and log the rest with a full stack.
-                foreach (var g in groups)
-                {
-                    try
-                    {
-                        DrawNadeMarkerGroup(g);
-                    }
-                    catch (Exception ge)
-                    {
-                        Log($"[GrenadeLibrary] marker draw failed at ({g.Pos.X:0},{g.Pos.Y:0},{g.Pos.Z:0}): {ge}");
-                    }
-                }
                 activeNadeGroups.AddRange(groups);
                 _nadeKindHidden.Clear();
-                DrawLandingSpots(lineups);
                 grenadeLibraryActive = true;
                 _nadeViewers.Add(player!.SteamID);
+                // The listener first: a mark must never reach a player who did not ask for them.
                 SetNadeTransmitListener(true);
+                StartNadeMarkerDraw(groups, lineups);
                 ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.gl.showing", lineups.Count));
                 if (!_jtModelsPrecached)
                     ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.gl.trainernotready"));
@@ -370,13 +357,11 @@ namespace MatchZy
                 // one player's save or delete took the other viewers' own marks away.
                 var lineups = LoadLineupsForOwners(viewers);
                 var groups = GroupLineups(lineups);
-                foreach (var g in groups)
-                    DrawNadeMarkerGroup(g);
                 activeNadeGroups.AddRange(groups);
                 _nadeKindHidden.Clear();
-                DrawLandingSpots(lineups);
                 grenadeLibraryActive = lineups.Count > 0;
                 SetNadeTransmitListener(grenadeLibraryActive);
+                StartNadeMarkerDraw(groups, lineups);
             }
             catch (Exception e)
             {
@@ -390,7 +375,10 @@ namespace MatchZy
         // the transmit path, so it never throws.
         public void OnNadeCheckTransmit(CCheckTransmitInfoList infoList)
         {
+            if (_nadeRemoveQueue.Count > 0)
+                HideLeavingNadeMarkers(infoList);
             if (!grenadeLibraryActive || activeNadeGroups.Count == 0) return;
+            bool validListed = false;
             try
             {
                 foreach ((CCheckTransmitInfo info, CCSPlayerController? player) in infoList)
@@ -401,9 +389,18 @@ namespace MatchZy
                     // lineup group (often 100+ groups) is a lot for every client to draw.
                     if (!_nadeViewers.Contains(player.SteamID))
                     {
+                        // Validity is the same for every receiver of this call: checked once,
+                        // not once per receiver per marker.
+                        if (!validListed)
+                        {
+                            _nadeTxValid.Clear();
+                            foreach (var ent in nadeMarkerEntities)
+                                if (ent != null && ent.IsValid) _nadeTxValid.Add(ent);
+                            validListed = true;
+                        }
                         var hidden = info.TransmitEntities;
-                        foreach (var ent in nadeMarkerEntities)
-                            if (ent != null && ent.IsValid) hidden.Remove(ent);
+                        foreach (var ent in _nadeTxValid)
+                            hidden.Remove(ent);
                         continue;
                     }
 
@@ -438,15 +435,142 @@ namespace MatchZy
             }
         }
 
-        public void HideNadeMarkers()
+        // A big library used to be built in one frame: five entities and four floor traces per
+        // throw spot (100 spots = 500 entities), then a full grenade flight simulation per lineup
+        // for the landing marks. That was one long frame at .shownades and again at every save,
+        // delete and round restart. The spots are now drawn a few per frame and the landings
+        // after them; a small library still appears at once. A draw that is no longer current
+        // (marks hidden, redrawn, practice ended, new map) stops at its next step.
+        private const int NadeGroupsPerFrame = 8;
+        private int _nadeDrawGen;
+
+        private bool NadeDrawCurrent(int gen) => gen == _nadeDrawGen && isPractice && grenadeLibraryActive;
+
+        private void StartNadeMarkerDraw(List<NadeMarkerGroup> groups, List<NadeLineup> lineups)
         {
+            int gen = ++_nadeDrawGen;
+            DrawNadeMarkerBatch(groups, lineups, 0, gen);
+        }
+
+        private void DrawNadeMarkerBatch(List<NadeMarkerGroup> groups, List<NadeLineup> lineups, int from, int gen)
+        {
+            if (!NadeDrawCurrent(gen))
+                return;
+            int to = Math.Min(from + NadeGroupsPerFrame, groups.Count);
+            for (int i = from; i < to; i++)
+            {
+                // Per-group guard: one bad marker draw (e.g. an ArrayTypeMismatchException artifact
+                // from the AcceleratorCSS Harmony tracer hooking generic calls) must not kill the
+                // whole library - draw what we can and log the rest with a full stack.
+                var g = groups[i];
+                try
+                {
+                    DrawNadeMarkerGroup(g);
+                }
+                catch (Exception ge)
+                {
+                    Log($"[GrenadeLibrary] marker draw failed at ({g.Pos.X:0},{g.Pos.Y:0},{g.Pos.Z:0}): {ge}");
+                }
+            }
+            if (to < groups.Count)
+                Server.NextFrame(() => DrawNadeMarkerBatch(groups, lineups, to, gen));
+            else
+                StartLandingSpots(groups, lineups, gen);
+        }
+
+        // The marker entities that are valid in the current CheckTransmit call, for the receivers
+        // that do not view the marks. Filled at the first such receiver, never kept for the next call.
+        private readonly List<CEntityInstance> _nadeTxValid = new(256);
+
+        // Removing a big library took every entity out in one frame (500 and more). Now the
+        // first NadeRemovalsPerFrame go at once, which is all of a small library, and the rest a
+        // batch per frame. Until they are gone the transmit listener stays and keeps them from
+        // every client, so the marks still vanish from the screen at once and nobody who never
+        // asked for them receives a leftover. Kept as handles: a handle left over from before a
+        // map change resolves to nothing instead of pointing at freed memory.
+        private const int NadeRemovalsPerFrame = 40;
+        private readonly List<uint> _nadeRemoveQueue = new();
+        private readonly List<CBaseEntity> _nadeTxLeaving = new();
+        private bool _nadeRemoveStepQueued;
+
+        private void StepNadeRemoval()
+        {
+            _nadeRemoveStepQueued = false;
+            RemoveQueuedNadeMarkers(NadeRemovalsPerFrame);
+            if (_nadeRemoveQueue.Count > 0)
+            {
+                _nadeRemoveStepQueued = true;
+                Server.NextFrame(StepNadeRemoval);
+            }
+            else
+            {
+                SetNadeTransmitListener(grenadeLibraryActive);
+            }
+        }
+
+        private void RemoveQueuedNadeMarkers(int max)
+        {
+            int n = Math.Min(max, _nadeRemoveQueue.Count);
+            for (int i = 0; i < n; i++)
+            {
+                try
+                {
+                    var ent = new CHandle<CBaseEntity>(_nadeRemoveQueue[i]).Value;
+                    if (ent != null && ent.IsValid)
+                        ent.Remove();
+                }
+                catch { }
+            }
+            _nadeRemoveQueue.RemoveRange(0, n);
+        }
+
+        // CheckTransmit: the marks waiting to be removed reach nobody.
+        private void HideLeavingNadeMarkers(CCheckTransmitInfoList infoList)
+        {
+            try
+            {
+                _nadeTxLeaving.Clear();
+                foreach (uint raw in _nadeRemoveQueue)
+                {
+                    var ent = new CHandle<CBaseEntity>(raw).Value;
+                    if (ent != null && ent.IsValid)
+                        _nadeTxLeaving.Add(ent);
+                }
+                foreach ((CCheckTransmitInfo info, CCSPlayerController? _) in infoList)
+                {
+                    var list = info.TransmitEntities;
+                    foreach (var ent in _nadeTxLeaving)
+                        list.Remove(ent);
+                }
+            }
+            catch (Exception e)
+            {
+                Log($"[GrenadeLibrary] transmit (leaving): {e.Message}");
+            }
+            finally
+            {
+                _nadeTxLeaving.Clear();
+            }
+        }
+
+        // immediate: plugin unload, where no later frame of this plugin is certain to run.
+        public void HideNadeMarkers(bool immediate = false)
+        {
+            _nadeDrawGen++;
             _nadeMarksWanted = false;
             RefreshGlowAssertQuiet();
             foreach (var ent in nadeMarkerEntities)
             {
-                try { if (ent != null && ent.IsValid) ent.Remove(); } catch { }
+                try { if (ent != null && ent.IsValid) _nadeRemoveQueue.Add(ent.EntityHandle.Raw); } catch { }
+            }
+            RemoveQueuedNadeMarkers(immediate ? int.MaxValue : NadeRemovalsPerFrame);
+            if (_nadeRemoveQueue.Count > 0 && !_nadeRemoveStepQueued)
+            {
+                _nadeRemoveStepQueued = true;
+                Server.NextFrame(StepNadeRemoval);
             }
             nadeMarkerEntities.Clear();
+            _nadeTxValid.Clear();
             ForgetLandingSpots(removeEntities: true);
             activeNadeGroups.Clear();
             _nadeViewers.Clear();
@@ -469,6 +593,12 @@ namespace MatchZy
             ForgetJtOnMapStart();
             ResetNadeFollow(mapStart: true);
             nadeMarkerEntities.Clear();
+            _nadeTxValid.Clear();
+            _nadeRemoveQueue.Clear();
+            // A step queued before the map change may never have run.
+            _nadeRemoveStepQueued = false;
+            _nadeDrawGen++;
+            _landingSimCache.Clear();
             activeNadeGroups.Clear();
             _nadeViewers.Clear();
             _nadeViewerFilters.Clear();
@@ -512,6 +642,8 @@ namespace MatchZy
 
         private void SetNadeTransmitListener(bool on)
         {
+            // Marks still waiting for their removal need the listener to keep them hidden.
+            on = on || _nadeRemoveQueue.Count > 0;
             if (on && _nadeTransmitHandler == null)
             {
                 _nadeTransmitHandler = OnNadeCheckTransmit;

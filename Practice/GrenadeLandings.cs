@@ -130,106 +130,181 @@ namespace MatchZy
         private const float LandingIconHeight = 28f;
         private const float LandingLinesSeconds = 45f;
 
-        // From the two places that build the library markers, after the groups are drawn.
-        private void DrawLandingSpots(List<NadeLineup> lineups)
+        private const int LandingSimsPerFrame = 10;
+        private const int LandingSpotsPerFrame = 10;
+
+        // Where a lineup comes to rest, per map: the flight depends on the lineup and the map
+        // only, so a redraw after a save, a delete or a round restart simulates the new lineups
+        // and nothing else. Keyed by everything the simulation reads; cleared on map start.
+        private readonly Dictionary<string, (bool Stopped, Vector3 Point)> _landingSimCache = new();
+
+        private sealed class LandingBuild
+        {
+            public List<NadeMarkerGroup> Groups = new();
+            public List<NadeLineup> Lineups = new();
+            public int NextLineup;
+            public int Calculated;
+            public readonly List<LandingSpot> Spots = new();
+            public int NextSpot;
+        }
+
+        // After the last throw spot of a draw. Works through the lineups a few simulations per
+        // frame, then makes the marks a few per frame. A mark joins landingSpots only once its
+        // entities exist, so the per-tick readers never see a half-built one.
+        private void StartLandingSpots(List<NadeMarkerGroup> groups, List<NadeLineup> lineups, int gen)
         {
             landingSpots.Clear();
             landingSelected.Clear();
             landingCovered.Clear();
             if (!HasCssTraceApi)
                 return;
-            int calculated = 0;
-            foreach (var lu in lineups)
+            StepLandingSpots(new LandingBuild { Groups = groups, Lineups = lineups }, gen);
+        }
+
+        private void StepLandingSpots(LandingBuild build, int gen)
+        {
+            if (!NadeDrawCurrent(gen))
+                return;
+            try
             {
-                string type = lu.Type.Trim().ToLowerInvariant();
-                // Every grenade type: where a smoke or decoy comes to rest, where a molotov
-                // ignites, where an HE or flash goes off.
-                string? finder = type switch
+                int simulated = 0;
+                while (build.NextLineup < build.Lineups.Count && simulated < LandingSimsPerFrame)
                 {
-                    "smoke" => "smoke", "decoy" => "decoy", "he" => "he", "flash" => "flash",
-                    "molly" or "molotov" or "incendiary" => "molotov",
-                    _ => null,
-                };
-                if (finder == null)
-                    continue;
-                // The lineup's own stored release when it has one (any kind of throw), else the
-                // throw model for the kinds it knows.
-                GrenadeSimLogic.Launch? own = null;
-                if (LineupFormat.TryParse(lu.NadePos, out float px, out float py, out float pz)
-                    && LineupFormat.TryParse(lu.NadeVel, out float vx, out float vy, out float vz) && vx * vx + vy * vy + vz * vz > 1f)
-                    own = new GrenadeSimLogic.Launch(new Vector3(px, py, pz), new Vector3(vx, vy, vz));
-                var known = FinderKindFromThrow(lu.Throw);
-                if (own == null && known == null)
-                    continue;
-                if (++calculated > LandingMaxCalculated)
-                    break;
-                var feet = new Vector3(lu.Pos.PlayerPosition.X, lu.Pos.PlayerPosition.Y, lu.Pos.PlayerPosition.Z);
-                GrenadeSimLogic.Flight flight;
+                    if (AddLandingOfLineup(build, build.Lineups[build.NextLineup++]))
+                        simulated++;
+                }
+                if (build.NextLineup < build.Lineups.Count)
+                {
+                    Server.NextFrame(() => StepLandingSpots(build, gen));
+                    return;
+                }
+
+                int made = 0;
+                while (build.NextSpot < build.Spots.Count && made < LandingSpotsPerFrame)
+                {
+                    CreateLandingSpotEntities(build.Spots[build.NextSpot++]);
+                    made++;
+                }
+                if (build.NextSpot < build.Spots.Count)
+                    Server.NextFrame(() => StepLandingSpots(build, gen));
+            }
+            catch (Exception e)
+            {
+                Log($"[GrenadeLibrary] landing marks: {e.Message}");
+            }
+        }
+
+        // Returns true when a flight was simulated (the costly part, counted against the frame's budget).
+        private bool AddLandingOfLineup(LandingBuild build, NadeLineup lu)
+        {
+            string type = lu.Type.Trim().ToLowerInvariant();
+            // Every grenade type: where a smoke or decoy comes to rest, where a molotov
+            // ignites, where an HE or flash goes off.
+            string? finder = type switch
+            {
+                "smoke" => "smoke", "decoy" => "decoy", "he" => "he", "flash" => "flash",
+                "molly" or "molotov" or "incendiary" => "molotov",
+                _ => null,
+            };
+            if (finder == null)
+                return false;
+            // The lineup's own stored release when it has one (any kind of throw), else the
+            // throw model for the kinds it knows.
+            GrenadeSimLogic.Launch? own = null;
+            if (LineupFormat.TryParse(lu.NadePos, out float px, out float py, out float pz)
+                && LineupFormat.TryParse(lu.NadeVel, out float vx, out float vy, out float vz) && vx * vx + vy * vy + vz * vz > 1f)
+                own = new GrenadeSimLogic.Launch(new Vector3(px, py, pz), new Vector3(vx, vy, vz));
+            var known = FinderKindFromThrow(lu.Throw);
+            if (own == null && known == null)
+                return false;
+            if (++build.Calculated > LandingMaxCalculated)
+            {
+                build.NextLineup = build.Lineups.Count;
+                return false;
+            }
+            var feet = new Vector3(lu.Pos.PlayerPosition.X, lu.Pos.PlayerPosition.Y, lu.Pos.PlayerPosition.Z);
+            string key = $"{finder}|{lu.NadePos}|{lu.NadeVel}|{lu.Throw}|{feet.X}|{feet.Y}|{feet.Z}|{lu.Pos.PlayerAngle.X}|{lu.Pos.PlayerAngle.Y}";
+            bool simulated = false;
+            if (!_landingSimCache.TryGetValue(key, out var landing))
+            {
+                simulated = true;
                 try
                 {
                     var fuse = FinderFuseOf(finder);
                     GrenadeSimLogic.TraceFn landTrace = (Vector3 a, Vector3 b, out Vector3 hit, out Vector3 normal, out float fraction) =>
                         FinderGrenadeTrace(a, b, out hit, out normal, out fraction, null);
-                    flight = own is GrenadeSimLogic.Launch l0
+                    GrenadeSimLogic.Flight flight = own is GrenadeSimLogic.Launch l0
                         ? GrenadeSimLogic.Simulate(l0, landTrace, 20f, 1, null, fuse)
                         : FinderFlight(feet, known!.Value, lu.Pos.PlayerAngle.X, lu.Pos.PlayerAngle.Y, null, null, fuse);
+                    landing = (flight.Stopped, flight.Rest);
+                    _landingSimCache[key] = landing;
                 }
                 catch (Exception e)
                 {
                     Log($"[GrenadeLibrary] landing of {lu.Name}: {e.Message}");
-                    continue;
+                    return true;
                 }
-                if (!flight.Stopped)
-                    continue;
-                var spot = landingSpots.FirstOrDefault(s => s.Type == type && Vector3.Distance(s.Pos, flight.Rest) < LandingClusterRadius);
-                if (spot == null)
-                {
-                    spot = new LandingSpot { Pos = flight.Rest, Type = type, Kind = finder };
-                    landingSpots.Add(spot);
-                }
-                spot.Lineups.Add(lu);
-                foreach (var g in activeNadeGroups)
-                    if (g.Lineups.Contains(lu))
-                    {
-                        spot.Groups.Add(g);
-                        landingCovered.Add(g);
-                    }
             }
-
-            foreach (var spot in landingSpots)
+            if (!landing.Stopped)
+                return simulated;
+            Vector3 rest = landing.Point;
+            LandingSpot? spot = null;
+            foreach (var s in build.Spots)
             {
-                var first = spot.Lineups[0];
-                Color color = NadeTypeColor(first.Type);
-                // The grenade itself, glowing through walls, floating over the landing point.
-                // prop_dynamic_override, not prop_dynamic: a weapon model carries prop data, and the
-                // game deletes a plain prop_dynamic that uses one ("...which has propdata... DELETED"),
-                // so the icon was never there.
-                var icon = Utilities.CreateEntityByName<CBaseModelEntity>("prop_dynamic_override");
-                if (icon != null)
+                if (s.Type == type && Vector3.Distance(s.Pos, rest) < LandingClusterRadius)
                 {
-                    // The model only AFTER the spawn. Set before it, the game checks the model at
-                    // spawn, finds prop data and deletes the icon (console: "...which has propdata...
-                    // DELETED"), also for prop_dynamic_override. Seen live 2026-11-17: every icon gone.
-                    icon.Collision.CollisionGroup = 2;
-                    icon.Collision.SolidType = SolidType_t.SOLID_NONE;
-                    icon.Spawnflags = 256u; // no collisions
-                    icon.Teleport(new Vector(spot.Pos.X, spot.Pos.Y, spot.Pos.Z + LandingIconHeight), new QAngle(0, 0, 0), new Vector(0, 0, 0));
-                    icon.DispatchSpawn();
-                    icon.SetModel(NadeGlowModel(first.Type));
-                    icon.AcceptInput("SetScale", value: NadeIconScale);
-                    SetNadeGlowColor(icon, color);
-                    nadeMarkerEntities.Add(icon);
-                    spot.Icon = icon;
-                }
-                // One label for every viewer: the server language (no single player to localize for).
-                string text = spot.Lineups.Count == 1 ? first.Name : Localizer["matchzy.pp.track.landing.lineups", spot.Lineups.Count].Value;
-                uint? label = FinderLabel(text, new Vector3(spot.Pos.X, spot.Pos.Y, spot.Pos.Z + LandingIconHeight + 16f), color);
-                if (label.HasValue && new CHandle<CBaseEntity>(label.Value).Value is CBaseEntity labelEnt)
-                {
-                    nadeMarkerEntities.Add(labelEnt);
-                    spot.Label = labelEnt;
+                    spot = s;
+                    break;
                 }
             }
+            if (spot == null)
+            {
+                spot = new LandingSpot { Pos = rest, Type = type, Kind = finder };
+                build.Spots.Add(spot);
+            }
+            spot.Lineups.Add(lu);
+            foreach (var g in build.Groups)
+                if (g.Lineups.Contains(lu))
+                    spot.Groups.Add(g);
+            return simulated;
+        }
+
+        private void CreateLandingSpotEntities(LandingSpot spot)
+        {
+            var first = spot.Lineups[0];
+            Color color = NadeTypeColor(first.Type);
+            // The grenade itself, glowing through walls, floating over the landing point.
+            // prop_dynamic_override, not prop_dynamic: a weapon model carries prop data, and the
+            // game deletes a plain prop_dynamic that uses one ("...which has propdata... DELETED"),
+            // so the icon was never there.
+            var icon = Utilities.CreateEntityByName<CBaseModelEntity>("prop_dynamic_override");
+            if (icon != null)
+            {
+                // The model only AFTER the spawn. Set before it, the game checks the model at
+                // spawn, finds prop data and deletes the icon (console: "...which has propdata...
+                // DELETED"), also for prop_dynamic_override. Seen live 2026-11-17: every icon gone.
+                icon.Collision.CollisionGroup = 2;
+                icon.Collision.SolidType = SolidType_t.SOLID_NONE;
+                icon.Spawnflags = 256u; // no collisions
+                icon.Teleport(new Vector(spot.Pos.X, spot.Pos.Y, spot.Pos.Z + LandingIconHeight), new QAngle(0, 0, 0), new Vector(0, 0, 0));
+                icon.DispatchSpawn();
+                icon.SetModel(NadeGlowModel(first.Type));
+                icon.AcceptInput("SetScale", value: NadeIconScale);
+                SetNadeGlowColor(icon, color);
+                nadeMarkerEntities.Add(icon);
+                spot.Icon = icon;
+            }
+            // One label for every viewer: the server language (no single player to localize for).
+            string text = spot.Lineups.Count == 1 ? first.Name : Localizer["matchzy.pp.track.landing.lineups", spot.Lineups.Count].Value;
+            uint? label = FinderLabel(text, new Vector3(spot.Pos.X, spot.Pos.Y, spot.Pos.Z + LandingIconHeight + 16f), color);
+            if (label.HasValue && new CHandle<CBaseEntity>(label.Value).Value is CBaseEntity labelEnt)
+            {
+                nadeMarkerEntities.Add(labelEnt);
+                spot.Label = labelEnt;
+            }
+            landingSpots.Add(spot);
+            foreach (var g in spot.Groups)
+                landingCovered.Add(g);
         }
 
         private void ForgetLandingSpots(bool removeEntities)

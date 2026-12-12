@@ -169,25 +169,34 @@ namespace MatchZy
         // loadout) was picked up by the next bot or player walking past. Players keep the server's
         // own mp_death_drop_gun. The guns are found a frame later, once the engine has dropped
         // them, by their previous owner, and go with entity-IO Kill (never Remove()).
+        // One entity pass per frame for all bots that died in it: several bots killed by the
+        // same grenade used to mean one full scan each.
+        private readonly HashSet<uint> _deadBotPawns = new();
+
         private void RemoveDroppedBotWeapons(CCSPlayerController bot)
         {
             var pawn = bot.PlayerPawn.Value;
             if (pawn == null || !pawn.IsValid)
                 return;
-            uint pawnRaw = pawn.EntityHandle.Raw;
+            bool scanQueued = _deadBotPawns.Count > 0;
+            _deadBotPawns.Add(pawn.EntityHandle.Raw);
+            if (scanQueued)
+                return;
             Server.NextFrame(() =>
             {
-                if (!isPractice)
-                    return;
                 try
                 {
+                    if (!isPractice)
+                        return;
                     foreach (var ent in Utilities.GetAllEntities())
                     {
-                        if (ent == null || !ent.IsValid || ent.DesignerName == "weapon_c4"
-                            || !ent.DesignerName.StartsWith("weapon_", StringComparison.Ordinal))
+                        if (ent == null || !ent.IsValid)
+                            continue;
+                        string name = ent.DesignerName;
+                        if (name == null || name == "weapon_c4" || !name.StartsWith("weapon_", StringComparison.Ordinal))
                             continue;
                         var weapon = ent.As<CCSWeaponBase>();
-                        if (weapon.OwnerEntity.IsValid || weapon.PrevOwner.Raw != pawnRaw)
+                        if (weapon.OwnerEntity.IsValid || !_deadBotPawns.Contains(weapon.PrevOwner.Raw))
                             continue;
                         weapon.AcceptInput("Kill");
                     }
@@ -195,6 +204,10 @@ namespace MatchZy
                 catch (Exception e)
                 {
                     Log($"[RemoveDroppedBotWeapons] {e.Message}");
+                }
+                finally
+                {
+                    _deadBotPawns.Clear();
                 }
             });
         }
