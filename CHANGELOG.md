@@ -6,6 +6,11 @@ Based on [MatchZy](https://github.com/shobhit-pathak/MatchZy) by Shobhit Pathak,
 
 #### December 11, 2026
 
+- Fixed `.showspawns` showing "T spawn 3" / "CT spawn 3" while looking at a wall with a spawn behind it. A spawn box now needs a clear line of sight to be aimed at; E through a wall no longer teleports either.
+- Performance: hiding a big `.shownades` library removes its entities 40 per frame instead of all in one frame (the marks still vanish from the screen at once), and the per-round player stats are written to SQLite in one transaction instead of one commit per player.
+- Performance: `.shownades` with a big library no longer builds everything in one frame. Throw spots are drawn 8 per frame, the landing marks after them, and a lineup's landing point is simulated once per map instead of at every save, delete and redraw. Players who do not view the marks cost one validity check per marker per tick instead of one per marker per player.
+- Performance (spectator coach): the glow props are resolved once per tick instead of once per client, the camera lock checks the watched teammate's slot first instead of walking every slot each frame, and the search for the C4 ten times a second only runs with `matchzy_spectator_coach_hide_enemies` on.
+- Performance: the code of the first live round (first hit, first kill, demo start, the round end with its stats and damage report) is compiled in the background when the plugin loads instead of on the game thread in the middle of that round. Ordinary chat lines skip the dot-command parsing, and several practice bots dying in the same frame share one entity scan.
 - Fixed the `.showspawns` boxes and the `.shownades` markers being gone after `.rs` / `.rr` in practice: the round restart removed them while they still counted as shown. They are drawn again when the new round starts.
 - `.strat` removes its bots when the last role has reached the end of its path. Before, they stood at their end positions until `.strat stop`. A bot whose path is shorter still waits for the others.
 - Practice with `.shownades` markers up: the server no longer works out on every tick, for every player, which markers match the grenade in hand. That is kept until the markers change, which removes a steady stream of small allocations (frame hitches with 100+ lineups shown).
@@ -14,7 +19,7 @@ Based on [MatchZy](https://github.com/shobhit-pathak/MatchZy) by Shobhit Pathak,
 - Fixed `.botgun` leaving the bot with empty hands and the new gun on its back: the gun was handed over while the old one still took the slot, so it fell to the floor and was picked up again. The bot now gets the gun once the slot is free and holds it.
 - Practice: the "No valid positions in history for BacktrackPlayer" lag compensation reports no longer fill the server console when you shoot a bot that was just placed or respawned. The earlier attempt looked for the wrong engine logging channel and only logged "LagCompensation logging channel not found".
 - The `.showspawns` boxes are drawn the moment practice starts (`matchzy_spawn_markers_enabled_default`), not 2 seconds later.
-- `.showspawns` draws T spawns in red (was orange) and CT spawns in a deeper blue.
+- `.showspawns` draws CT spawns in a deeper blue (T spawns stay orange).
 - Fixed `.showspawns` and `.showbotspawn` boxes and numbers hanging in the air where the map has its spawn points above a sloped floor (T spawn on de_dust2). The floor is now found by dropping a player-sized box from the spawn point, the same way a spawning player lands. `.spawn`, `.bestspawn`, `.worstspawn` and E on a spawn box put the player on that floor instead of in the air above it.
 - `.rec` / `.replay` and `.strat` bots get the first recorded pistol and primary when the replay starts, and a recorded gun replaces the one the bot holds in that slot. Before, the gun was handed over at the moment of the switch, and with the slot taken it landed on the floor while the bot kept its own gun.
 - `round_end` event has a new field `bomb_site`: `"a"` or `"b"`, empty when no bomb was planted in the round.
