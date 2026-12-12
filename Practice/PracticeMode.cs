@@ -21,7 +21,6 @@ namespace MatchZy
         public Vector PlayerPosition { get; private set; }
         public QAngle PlayerAngle { get; private set; }
 
-        // Copy constructor
         public Position(Position other)
         {
             PlayerPosition = other.PlayerPosition;
@@ -30,7 +29,6 @@ namespace MatchZy
 
         public Position(Vector playerPosition, QAngle playerAngle)
         {
-            // Create deep copies of the Vector and QAngle objects
             PlayerPosition = new Vector(playerPosition.X, playerPosition.Y, playerPosition.Z);
             PlayerAngle = new QAngle(playerAngle.X, playerAngle.Y, playerAngle.Z);
         }
@@ -72,7 +70,6 @@ namespace MatchZy
 
     public static class StringSimilarity
     {
-        // Dice coefficient function
         public static double DiceCoefficient(string s1, string s2)
         {
             var bigrams1 = GetBigrams(s1);
@@ -82,7 +79,6 @@ namespace MatchZy
             return (2.0 * intersection) / (bigrams1.Count + bigrams2.Count);
         }
 
-        // Get bigrams function
         private static List<string> GetBigrams(string input)
         {
             var bigrams = new List<string>();
@@ -212,7 +208,6 @@ namespace MatchZy
         // Enabled spawns above the lowest priority: the engine only uses them once the match spawns
         // are taken. Shown by .spawns in a dimmer colour, never numbered (.spawn N is match spawns only).
 
-        // (Backup)
         private readonly object _botsDictLock = new();
         public Dictionary<int, Dictionary<string, object>> pracUsedBots = new Dictionary<int, Dictionary<string, object>>();
         // pracUsedBots entry key holding the claim sequence number (long) used by .kicklastbot.
@@ -301,12 +296,11 @@ namespace MatchZy
             // Practice manages its own bots; clear any warmup aim-bots first.
             KillWarmupBots();
             isPractice = true;
-            QuietLagCompensationLog(true);
+            QuietShootingLog(true);
             isDryRun = false;
             isWarmup = false;
             readyAvailable = false;
 
-            // Kill ready status hint timer
             readyStatusHintTimer?.Kill();
             readyStatusHintTimer = null;
 
@@ -319,7 +313,6 @@ namespace MatchZy
 
             ClearClanTags();
 
-            // Reset all player practice settings when entering practice
             ResetAllPlayerPracticeSettings(enteringPractice: true);
 
             var absolutePath = Path.Join(Server.GameDirectory + "/csgo/cfg", practiceCfgPath);
@@ -379,7 +372,14 @@ namespace MatchZy
             AddTimer(1.5f, () => { if (isPractice) WarmSpawnFloorCache(); }, TimerFlags.STOP_ON_MAPCHANGE);
             AddTimer(2.0f, StartXrayDefault, TimerFlags.STOP_ON_MAPCHANGE);
             if (spawnMarkersEnabledDefault.Value)
-                AddTimer(2.0f, () => { if (isPractice) ShowAllSpawnMarkers(); }, TimerFlags.STOP_ON_MAPCHANGE);
+            {
+                // Drawn on the next frame, so the boxes are there when practice is. They used to
+                // come 2 seconds later. The practice cfg restarts the round a moment after this
+                // (mp_warmup_end); should that restart take the marker entities with it, they are
+                // drawn again, unless the player hid them in the meantime.
+                Server.NextFrame(() => { if (isPractice) ShowAllSpawnMarkers(); });
+                AddTimer(2.0f, () => { if (isPractice && spawnMarkersActive && !SpawnMarkerEntitiesAlive()) ShowAllSpawnMarkers(); }, TimerFlags.STOP_ON_MAPCHANGE);
+            }
             // Not in this frame: the practice cfg above runs on a later frame, and every notify cvar
             // it changes prints "Server cvar ... changed" to chat, which pushed the first help lines
             // out of the chat window. Send the list once that burst is over.
@@ -489,7 +489,7 @@ namespace MatchZy
                     {
                         // Route through TeleportUpright so a steep spawn angle doesn't tilt the
                         // whole body (issue MatchZy-Enhanced#8).
-                        TeleportUpright(player, spawnsData[teamNum][spawnNumber].PlayerPosition, spawnsData[teamNum][spawnNumber].PlayerAngle);
+                        TeleportUpright(player, SpawnStandPosition(spawnsData[teamNum][spawnNumber].PlayerPosition), spawnsData[teamNum][spawnNumber].PlayerAngle);
                         ArmSmokeSpawnTimer(player);
                     }
                     ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.pm.movedtospawn", $"{spawnNumber + 1}/{spawnsData[teamNum].Count}"));
@@ -551,7 +551,6 @@ namespace MatchZy
                     ? string.Join(" ", lineupUserString, descStart, lineupUserString.Length - descStart)
                     : "";
 
-                // Get player info: steamid, pos, ang
                 string playerSteamID;
                 if (isSaveNadesAsGlobalEnabled == false)
                 {
@@ -592,7 +591,6 @@ namespace MatchZy
                         "molotov" => "Molly", "incendiary" => "Incendiary", _ => "",
                     };
 
-                // Define the file path
                 string savednadesfileName = MatchZyCfgRel("savednades.json");
                 string savednadesPath = Path.Join(Server.GameDirectory + "/csgo/cfg", savednadesfileName);
 
@@ -604,16 +602,13 @@ namespace MatchZy
 
                 try
                 {
-                    // Read existing JSON content
                     string existingJson = ReadSavedNadesJson(savednadesPath);
 
-                    // Deserialize the existing JSON content
                     var savedNadesDict = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, Dictionary<string, string>>>>(existingJson) ?? new Dictionary<string, Dictionary<string, Dictionary<string, string>>>();
 
                     // Check if the lineup name already exists for the given SteamID
                     if (savedNadesDict.ContainsKey(playerSteamID) && savedNadesDict[playerSteamID].ContainsKey(lineupName))
                     {
-                        // Check if the lineup already exists on the same map
                         if (savedNadesDict[playerSteamID][lineupName]["Map"] == currentMapName)
                         {
                             // Lineup already exists on the same map, reply to the user and return
@@ -632,7 +627,6 @@ namespace MatchZy
                         return;
                     }
 
-                    // Update or add the new lineup information
                     if (!savedNadesDict.ContainsKey(playerSteamID))
                     {
                         savedNadesDict[playerSteamID] = new Dictionary<string, Dictionary<string, string>>();
@@ -662,10 +656,8 @@ namespace MatchZy
                     // its throw type read off the numbers instead of taken from a typed word.
                     AddLastThrowToLineup(player, savedNadesDict[playerSteamID][lineupName], nadeType, playerPos);
 
-                    // Serialize the updated dictionary back to JSON
                     string updatedJson = JsonSerializer.Serialize(savedNadesDict, new JsonSerializerOptions { WriteIndented = true });
 
-                    // Write the updated JSON content back to the file
                     WriteTextAtomic(savednadesPath, updatedJson);
                     ShowNadeMarksAfterSave(player);
 
@@ -793,13 +785,10 @@ namespace MatchZy
             {
                 try
                 {
-                    // Split the code into parts
                     string[] parts = saveNadeCode.Split(' ');
 
-                    // Check if there are enough parts
                     if (parts.Length == 7)
                     {
-                        // Extract name, pos, and ang from the parts
                         string lineupName = parts[0].Trim();
                         // A trailing ',' (copied from a getpos line) is dropped; a ',' inside a number is a
                         // decimal separator. Removing every ',' turned "1,5" into 15.
@@ -817,20 +806,14 @@ namespace MatchZy
                             }
                         }
 
-                        // Get player info: steamid
                         string playerSteamID = player.SteamID.ToString();
                         string currentMapName = Server.MapName;
 
-                        // Define the file path
                         string savednadesfileName = MatchZyCfgRel("savednades.json");
                         string savednadesPath = Path.Join(Server.GameDirectory + "/csgo/cfg", savednadesfileName);
 
-                        // Read existing JSON content
                         string existingJson = ReadSavedNadesJson(savednadesPath);
 
-                        //Console.WriteLine($"Existing JSON Content: {existingJson}");
-
-                        // Deserialize the existing JSON content
                         var savedNadesDict = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, Dictionary<string, string>>>>(existingJson) ?? new Dictionary<string, Dictionary<string, Dictionary<string, string>>>();
 
                         // Check if the lineup name already exists for the given SteamID on the same map
@@ -840,13 +823,11 @@ namespace MatchZy
                             if (existingLineup.ContainsKey("Map") && existingLineup["Map"] == currentMapName)
                             {
                                 // Lineup already exists on the same map, reply to the user and return
-                                // ReplyToUserCommand(player, $"Lineup '{lineupName}' already exists! Please use a different name or use .delnade <nade>");
                                 ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.pm.lineupalreadyexists", lineupName));
                                 return;
                             }
                         }
 
-                        // Update or add the new lineup information
                         if (!savedNadesDict.ContainsKey(playerSteamID))
                         {
                             savedNadesDict[playerSteamID] = new Dictionary<string, Dictionary<string, string>>();
@@ -862,19 +843,15 @@ namespace MatchZy
                             { "Type", "Smoke" },
                         };
 
-                        // Serialize the updated dictionary back to JSON
                         string updatedJson = JsonSerializer.Serialize(savedNadesDict, new JsonSerializerOptions { WriteIndented = true });
 
-                        // Write the updated JSON content back to the file
                         WriteTextAtomic(savednadesPath, updatedJson);
                         RefreshNadeMarkersIfActive(player);
 
-                        // ReplyToUserCommand(player, $"Lineup '{lineupName}' imported and saved successfully.");
                         ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.pm.lineupimportedsuccess", lineupName));
                     }
                     else
                     {
-                        // ReplyToUserCommand(player, $"Invalid code format. Please provide a valid code with name, pos, and ang.");
                         ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.pm.lineupinvalidcode"));
                     }
                 }
@@ -885,7 +862,6 @@ namespace MatchZy
             }
             else
             {
-                // ReplyToUserCommand(player, $"Usage: .importnade <code>");
                 ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.cc.usage", $".importnade <code>"));
             }
         }
@@ -913,18 +889,13 @@ namespace MatchZy
             if (!isPractice || player == null)
                 return;
 
-            // Define the file path
             string savednadesfileName = MatchZyCfgRel("savednades.json");
             string savednadesPath = Path.Join(Server.GameDirectory + "/csgo/cfg", savednadesfileName);
 
             try
             {
-                // Read existing JSON content
                 string existingJson = ReadSavedNadesJson(savednadesPath);
 
-                //Console.WriteLine($"Existing JSON Content: {existingJson}");
-
-                // Deserialize the existing JSON content
                 var savedNadesDict = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, Dictionary<string, string>>>>(existingJson) ?? new Dictionary<string, Dictionary<string, Dictionary<string, string>>>();
 
                 ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.prac.lineuplistheader", Server.MapName));
@@ -964,21 +935,15 @@ namespace MatchZy
 
             if (!string.IsNullOrWhiteSpace(loadNadeName))
             {
-                // Get player info: steamid
                 string playerSteamID = player.SteamID.ToString();
 
-                // Define the file path
                 string savednadesfileName = MatchZyCfgRel("savednades.json");
                 string savednadesPath = Path.Join(Server.GameDirectory + "/csgo/cfg", savednadesfileName);
 
                 try
                 {
-                    // Read existing JSON content
                     string existingJson = ReadSavedNadesJson(savednadesPath);
 
-                    //Console.WriteLine($"Existing JSON Content: {existingJson}");
-
-                    // Deserialize the existing JSON content
                     var savedNadesDict = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, Dictionary<string, string>>>>(existingJson) ?? new Dictionary<string, Dictionary<string, Dictionary<string, string>>>();
 
                     // Load by index: .ln #3 or .ln 3 -> the 3rd lineup as numbered by .listnades.
@@ -1079,17 +1044,14 @@ namespace MatchZy
                                     ShowNadeTutorial(player, nearestName, nadeType, LineupThrowLabel(lineupInfo, loadedPlayerPos), loadedPlayerPos, loadedPlayerAngle,
                                         lineupInfo.GetValueOrDefault("NadePos") ?? "", lineupInfo.GetValueOrDefault("NadeVel") ?? "");
 
-                                    // Extract description, if available
                                     string? lineupDesc = lineupInfo.ContainsKey("Desc") ? lineupInfo["Desc"] : null;
 
                                     // Print messages
-                                    // ReplyToUserCommand(player, $"Lineup {ChatColors.Green}{nearestName}{ChatColors.Default} loaded successfully!");
                                     ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.pm.lineuploadedsuccess", nearestName));
 
                                     if (!string.IsNullOrWhiteSpace(lineupDesc))
                                     {
                                         player.PrintToCenter($"{lineupDesc}");
-                                        // ReplyToUserCommand(player, $"Description: {ChatColors.Green}{lineupDesc}{ChatColors.Default}");
                                         ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.pm.lineupdesc", lineupDesc));
                                     }
 
@@ -1098,7 +1060,6 @@ namespace MatchZy
                                 }
                                 else
                                 {
-                                    // ReplyToUserCommand(player, $"Nade {ChatColor.Green}{nearestName}{ChatColor.Default} not found on the current map!");
                                     ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.pm.nadenotfoundonmap", nearestName));
                                     lineupOnWrongMap = true;
                                 }
@@ -1109,7 +1070,6 @@ namespace MatchZy
                     if (!lineupFound && !lineupOnWrongMap)
                     {
                         // Lineup not found
-                        // ReplyToUserCommand(player, $"Nade {ChatColor.Green}{loadNadeName}{ChatColor.Default} not found!");
                         ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.pm.nadenotfound", loadNadeName));
                     }
                 }
@@ -1122,7 +1082,6 @@ namespace MatchZy
             }
             else
             {
-                // ReplyToUserCommand(player, $"Nade not found! Usage: .loadnade <name>");
                 ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.pm.loadnadenotfound"));
             }
         }
@@ -1138,6 +1097,8 @@ namespace MatchZy
         // spawnMarkerMaxFloorDrop below/above it (a different floor level is not this spawn's floor).
         const float spawnMarkerNavSearchDistance = 128.0f;
         const float spawnMarkerMaxFloorDrop = 32.0f;
+        const float spawnMarkerMinTraceDrop = 1.5f;
+        const float spawnMarkerMaxTraceDrop = 256.0f;
         // Standing inside a box (this far up from its floor) + USE snaps onto that spawn.
         const float spawnMarkerStandInHeight = SpawnPickLogic.StandInHeight;
 
@@ -1172,7 +1133,7 @@ namespace MatchZy
             float z = visual.FloorZ + spawnMarkerFloorLift;
             foreach (float half in new[] { spawnMarkerHalfSize })
             {
-                foreach (uint raw in DrawFloorBox(p.X, p.Y, z, half, color, spawn.PlayerAngle.Y, spawnMarkerEdgeWidth))
+                foreach (uint raw in DrawFloorBox(p.X, p.Y, z, half, color, spawn.PlayerAngle.Y, spawnMarkerEdgeWidth, followFloor: true))
                 {
                     spawnMarkerEntities.Add(raw);
                     visual.Edges.Add(raw);
@@ -1204,7 +1165,10 @@ namespace MatchZy
         // A flat square outline (4 beams) centered on (cx, cy) at height z. Returns the raw entity
         // handles so the caller can track and remove them. Shared by .showspawns and .showbotspawn.
         // yaw turns the square around its centre, so it lines up with the way the spawn faces.
-        private List<uint> DrawFloorBox(float cx, float cy, float z, float halfSize, Color color, float yaw = 0.0f, float width = 4.0f)
+        // followFloor: each corner sits on the floor below it. On a slope, steps or a kerb a flat
+        // square at the height of its centre ran into the ground on the uphill side, so only part
+        // of the outline showed.
+        private List<uint> DrawFloorBox(float cx, float cy, float z, float halfSize, Color color, float yaw = 0.0f, float width = 4.0f, bool followFloor = false)
         {
             var handles = new List<uint>(4);
             float h = halfSize;
@@ -1215,6 +1179,27 @@ namespace MatchZy
             var corners = new (float X, float Y)[4];
             for (int c = 0; c < 4; c++)
                 corners[c] = (cx + local[c].X * cos - local[c].Y * sin, cy + local[c].X * sin + local[c].Y * cos);
+            var cornerZ = new float[] { z, z, z, z };
+            if (followFloor)
+            {
+                for (int c = 0; c < 4; c++)
+                {
+                    try
+                    {
+                        // From a little above the box to a step below it. A hit outside that
+                        // range is a wall, a body or a ledge far down: that corner keeps the
+                        // height of the centre.
+                        var top = new System.Numerics.Vector3(corners[c].X, corners[c].Y, z + 18f);
+                        var bottom = new System.Numerics.Vector3(corners[c].X, corners[c].Y, z - 40f);
+                        if (FinderTrace(top, bottom, out var hit, out _, out _) && hit.Z < z + 12f && hit.Z > z - 36f)
+                            cornerZ[c] = hit.Z + spawnMarkerFloorLift;
+                    }
+                    catch
+                    {
+                        // No trace API: flat box.
+                    }
+                }
+            }
             for (int i = 0; i < 4; i++)
             {
                 var a = corners[i];
@@ -1230,8 +1215,8 @@ namespace MatchZy
                 beam.Render = color;
                 beam.EndPos.X = b.X;
                 beam.EndPos.Y = b.Y;
-                beam.EndPos.Z = z;
-                beam.Teleport(new Vector(a.X, a.Y, z), new QAngle(0, 0, 0), new Vector(0, 0, 0));
+                beam.EndPos.Z = cornerZ[(i + 1) % 4];
+                beam.Teleport(new Vector(a.X, a.Y, cornerZ[i]), new QAngle(0, 0, 0), new Vector(0, 0, 0));
                 beam.DispatchSpawn();
                 handles.Add(beam.EntityHandle.Raw);
             }
@@ -1258,18 +1243,87 @@ namespace MatchZy
             if (spawnFloorZCache.TryGetValue(key, out float cached))
                 return cached;
             float floorZ = spawn.Z;
+            // A player-sized box dropped from the spawn point lands where a spawning player
+            // stands. Mappers put spawn entities well above a sloped floor (T spawn on de_dust2),
+            // and the nav lookup below gave up on those (more than spawnMarkerMaxFloorDrop away,
+            // or the closest point of a sloped area is not the one straight below), so the box
+            // and the number hung in the air.
+            try
+            {
+                var from = new System.Numerics.Vector3(spawn.X, spawn.Y, spawn.Z);
+                if (FinderPlayerDrop(from, null, out var feet, out _))
+                {
+                    float drop = spawn.Z + 2f - feet.Z;
+                    // Less than that: the drop started inside something, in practice the player or
+                    // bot standing on this spawn. The boxes are drawn the moment practice starts,
+                    // when everyone still stands on a spawn, and that box was left at the height
+                    // of the spawn entity, in the air. Measured again through whoever stands there.
+                    if (drop < spawnMarkerMinTraceDrop)
+                    {
+                        var occupant = PawnStandingOnSpawn(spawn);
+                        if (occupant == null || !FinderPlayerDrop(from, occupant, out feet, out _))
+                            return NavOrSpawnFloorZ(spawn);
+                        drop = spawn.Z + 2f - feet.Z;
+                        // Still blocked (a second body, a prop): not cached, measured again next time.
+                        if (drop < spawnMarkerMinTraceDrop)
+                            return NavOrSpawnFloorZ(spawn);
+                    }
+                    if (drop <= spawnMarkerMaxTraceDrop)
+                    {
+                        spawnFloorZCache[key] = feet.Z;
+                        return feet.Z;
+                    }
+                }
+            }
+            catch
+            {
+                // CounterStrikeSharp build without the trace API: the nav lookup below.
+            }
+            floorZ = NavOrSpawnFloorZ(spawn);
+            spawnFloorZCache[key] = floorZ;
+            return floorZ;
+        }
+
+        // The living pawn whose body covers this spawn point, or null.
+        private static CCSPlayerPawn? PawnStandingOnSpawn(Vector spawn)
+        {
+            foreach (var p in Utilities.GetPlayers())
+            {
+                if (p == null || !p.IsValid || !p.PawnIsAlive)
+                    continue;
+                var pawn = p.PlayerPawn.Value;
+                var o = pawn?.AbsOrigin;
+                if (pawn == null || !pawn.IsValid || o == null)
+                    continue;
+                float dx = o.X - spawn.X, dy = o.Y - spawn.Y, dz = o.Z - spawn.Z;
+                if (dx * dx + dy * dy <= 34f * 34f && dz > -80f && dz < 80f)
+                    return pawn;
+            }
+            return null;
+        }
+
+        // Where a player stands on this spawn. Spawn entities can sit well above the floor (the
+        // engine lets a spawning player fall during freeze time), so a teleport to the entity
+        // origin left the player in the air above the .showspawns box.
+        private static Vector SpawnStandPosition(Vector spawn)
+        {
+            float floorZ = SpawnMarkerFloorZ(spawn);
+            return floorZ < spawn.Z ? new Vector(spawn.X, spawn.Y, floorZ + 1.0f) : spawn;
+        }
+
+        private static float NavOrSpawnFloorZ(Vector spawn)
+        {
             try
             {
                 float? navZ = NavFloorZ(spawn.X, spawn.Y, spawn.Z);
                 if (navZ.HasValue && Math.Abs(navZ.Value - spawn.Z) <= spawnMarkerMaxFloorDrop)
-                    floorZ = navZ.Value;
+                    return navZ.Value;
             }
             catch
             {
                 // Missing nav API or no nav mesh: keep the spawn origin.
             }
-            spawnFloorZCache[key] = floorZ;
-            return floorZ;
+            return spawn.Z;
         }
 
         // Map change: the nav mesh and the spawn positions are the new map's.
@@ -1396,12 +1450,26 @@ namespace MatchZy
             spawnMarkerAimedByPlayer.Clear();
         }
 
+        private int _spawnMarkerAliveCheck;
+
         private void SpawnMarkerHoverTick()
         {
             try
             {
                 if (!spawnMarkersActive || !isPractice)
                     return;
+                // Self-heal twice a second, whatever removed the boxes: the redraw on round_start
+                // alone did not bring them back after .rs / .rr. Next frame, because the redraw
+                // restarts this timer.
+                if (++_spawnMarkerAliveCheck >= 5)
+                {
+                    _spawnMarkerAliveCheck = 0;
+                    if (!SpawnMarkerEntitiesAlive())
+                    {
+                        Server.NextFrame(RedrawLostPracticeMarkers);
+                        return;
+                    }
+                }
                 var hovered = new HashSet<int>();
                 var eyes = new List<(float X, float Y, float Z)>();
                 foreach (var player in Utilities.GetPlayers())
@@ -1458,7 +1526,65 @@ namespace MatchZy
         // instead of a dangling pointer.
         readonly List<uint> spawnMarkerEntities = new();
 
-        public void RemoveSpawnBeams()
+        // A round restart (.rs / .rr, mp_restartgame) cleans up the map and takes the beams, world
+        // texts and glow props of the practice markers with it, while the plugin still had them
+        // down as shown: no boxes, and E on a spawn did nothing visible. Drawn again when the
+        // new round starts, only when they were on and their entities are gone.
+        private void RestorePracticeMarkersAfterRoundRestart()
+        {
+            if (!isPractice || isDryRun || (!spawnMarkersActive && !grenadeLibraryActive))
+                return;
+            Server.NextFrame(RedrawLostPracticeMarkers);
+            // Once more shortly after, for a cleanup that lands a few frames behind the event.
+            AddTimer(0.5f, RedrawLostPracticeMarkers, TimerFlags.STOP_ON_MAPCHANGE);
+        }
+
+        private void RedrawLostPracticeMarkers()
+        {
+            if (!isPractice || isDryRun)
+                return;
+            try
+            {
+                if (spawnMarkersActive && !SpawnMarkerEntitiesAlive())
+                    ShowAllSpawnMarkers(keepNadeMarkers: true);
+                if (grenadeLibraryActive && NadeMarkersAllGone())
+                {
+                    var viewer = Utilities.GetPlayers().FirstOrDefault(p => IsPlayerValid(p) && _nadeViewers.Contains(p.SteamID));
+                    if (viewer != null)
+                        RefreshNadeMarkersIfActive(viewer);
+                }
+            }
+            catch (Exception e)
+            {
+                Log($"[PracticeMarkers] redraw after round restart: {e.Message}");
+            }
+        }
+
+        // Every drawn lineup mark has been removed by the game (and there were some).
+        private bool NadeMarkersAllGone()
+        {
+            if (nadeMarkerEntities.Count == 0)
+                return false;
+            foreach (var ent in nadeMarkerEntities)
+            {
+                if (ent != null && ent.IsValid)
+                    return false;
+            }
+            return true;
+        }
+
+        private bool SpawnMarkerEntitiesAlive()
+        {
+            foreach (uint raw in spawnMarkerEntities)
+            {
+                var ent = new CHandle<CBaseEntity>(raw).Value;
+                if (ent == null || !ent.IsValid)
+                    return false;
+            }
+            return spawnMarkerEntities.Count > 0;
+        }
+
+        private void ClearSpawnMarkerEntities()
         {
             foreach (uint raw in spawnMarkerEntities)
             {
@@ -1468,7 +1594,13 @@ namespace MatchZy
             }
             spawnMarkerEntities.Clear();
             spawnMarkerVisuals.Clear();
+            activeSpawnMarkers.Clear();
             StopSpawnMarkerHover();
+        }
+
+        public void RemoveSpawnBeams()
+        {
+            ClearSpawnMarkerEntities();
             // Full teardown: also disarm the +use interaction. Every mode-transition path
             // (match start, prac restart, sleep, map change) already calls RemoveSpawnBeams,
             // so folding the flag/list reset here disarms interaction on all of them.
@@ -1586,7 +1718,6 @@ namespace MatchZy
 
             if (matchStarted)
             {
-                // ReplyToUserCommand(player, "Practice Mode cannot be started when a match has been started!");
                 ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.pm.pracmatchstarted"));
                 return;
             }
@@ -2071,7 +2202,6 @@ namespace MatchZy
                 if (!isPractice || player == null || !player.IsValid || player.PlayerPawn?.IsValid != true || player.PlayerPawn.Value == null)
                     return;
 
-                // Safely check movement services
                 if (player.PlayerPawn.Value.MovementServices != null)
                 {
                     try
@@ -2099,7 +2229,6 @@ namespace MatchZy
                 if (posOverride == null && ownerOriginNow != null)
                     posOverride = new Position(ownerOriginNow, new QAngle(ownerPawnNow.EyeAngles.X, ownerPawnNow.EyeAngles.Y, 0));
 
-                // Determine target team
                 CsTeam targetTeam =
                     forceTeam
                     ?? (CsTeam)player.TeamNum switch
@@ -2240,14 +2369,12 @@ namespace MatchZy
 
                     try
                     {
-                        // Validate dictionary entries exist
                         if (!botDict.ContainsKey("owner") || !botDict.ContainsKey("controller"))
                         {
                             invalidBotIds.Add(userId);
                             continue;
                         }
 
-                        // Safe casting with validation
                         if (botDict["owner"] is not CCSPlayerController botOwner || botDict["controller"] is not CCSPlayerController bot)
                         {
                             invalidBotIds.Add(userId);
@@ -2261,11 +2388,9 @@ namespace MatchZy
                             continue;
                         }
 
-                        // Check ownership matches
                         if (!botOwner.UserId.HasValue || botOwner.UserId.Value != player.UserId.Value)
                             continue;
 
-                        // Safe distance calculation with null checks
                         float distance = CalculateSafeDistance(botOwner, bot);
                         if (distance < closestDistance)
                         {
@@ -2280,7 +2405,6 @@ namespace MatchZy
                     }
                 }
 
-                // Clean up invalid entries after iteration
                 foreach (var invalidId in invalidBotIds)
                 {
                     pracUsedBots.Remove(invalidId);
@@ -2295,13 +2419,11 @@ namespace MatchZy
         {
             try
             {
-                // Validate player pawns exist and are valid
                 if (player1?.PlayerPawn?.IsValid != true || player1.PlayerPawn.Value == null || player2?.PlayerPawn?.IsValid != true || player2.PlayerPawn.Value == null)
                 {
                     return float.MaxValue;
                 }
 
-                // Validate body components and scene nodes
                 var p1Origin = player1.PlayerPawn.Value.CBodyComponent?.SceneNode?.AbsOrigin;
                 var p2Origin = player2.PlayerPawn.Value.CBodyComponent?.SceneNode?.AbsOrigin;
 
@@ -2342,7 +2464,6 @@ namespace MatchZy
             if (player!.PlayerPawn.Value == null)
                 return HookResult.Continue;
 
-            // Reset noflash on spawn
             if (player != null && player.UserId.HasValue && noFlashList.Contains(player.UserId.Value))
             {
                 noFlashList.Remove(player.UserId.Value);
@@ -2530,14 +2651,12 @@ namespace MatchZy
 
             lock (_botsDictLock)
             {
-                // Check if this bot is being processed
                 if (_botsBeingProcessed.Contains(userId))
                 {
                     Log($"[HandleBotRespawn] Bot {userId} already being processed, skipping");
                     return;
                 }
 
-                // Bot exists in our tracking dictionary
                 if (pracUsedBots.ContainsKey(userId))
                 {
                     _botsBeingProcessed.Add(userId);
@@ -2565,19 +2684,16 @@ namespace MatchZy
         {
             try
             {
-                // Validate bot data exists
                 if (!pracUsedBots.TryGetValue(userId, out var botData) || !botData.ContainsKey("position"))
                 {
                     return;
                 }
 
-                // Validate player pawn
                 if (player.PlayerPawn?.IsValid != true || player.PlayerPawn.Value == null)
                 {
                     return;
                 }
 
-                // Get position safely
                 if (botData["position"] is not Position botPosition)
                 {
                     return;
@@ -2588,7 +2704,6 @@ namespace MatchZy
                 TeleportBotUpright(player, botPosition.PlayerPosition, botPosition.PlayerAngle);
                 GuardBotPlacement(player, botPosition, null, false);
 
-                // Handle crouch state safely
                 if (botData.ContainsKey("crouchstate") && botData["crouchstate"] is bool isCrouched && isCrouched)
                 {
                     ApplyCrouchState(player);
@@ -2606,7 +2721,6 @@ namespace MatchZy
             catch (Exception ex)
             {
                 Log($"[RespawnTrackedBot] Error for bot {userId}: {ex.Message}");
-                // Clean up on error
                 lock (_botsDictLock)
                 {
                     pracUsedBots.Remove(userId);
@@ -2644,13 +2758,11 @@ namespace MatchZy
         // ============================================================================
         private void SafelyDisableCollisions(CCSPlayerController p1, CCSPlayerController p2)
         {
-            // Skip if either player is invalid
             if (!IsPlayerValid(p1) || !IsPlayerValid(p2) || p1.Connected != PlayerConnectedState.Connected || p2.Connected != PlayerConnectedState.Connected)
             {
                 return;
             }
 
-            // Additional validation before calling original method
             if (p1.PlayerPawn?.IsValid == true && p1.PlayerPawn.Value != null && p2.PlayerPawn?.IsValid == true && p2.PlayerPawn.Value != null)
             {
                 try
@@ -2675,7 +2787,6 @@ namespace MatchZy
                 {
                     try
                     {
-                        // Double-check we're still in practice mode
                         if (!isPractice)
                             return;
 
@@ -2781,7 +2892,6 @@ namespace MatchZy
                     return;
                 }
 
-                // ADDED: Validate botOwner has valid pawn and components
                 if (botOwner.PlayerPawn == null || !botOwner.PlayerPawn.IsValid || botOwner.PlayerPawn.Value == null || botOwner.PlayerPawn.Value.CBodyComponent?.SceneNode?.AbsOrigin == null || botOwner.PlayerPawn.Value.CBodyComponent?.SceneNode?.AbsRotation == null)
                 {
                     Log($"[SpawnBot] Bot owner has invalid pawn or components");
@@ -2873,7 +2983,6 @@ namespace MatchZy
                 {
                     Position botOwnerPosition = posOverride;
 
-                    // Now safely add to dictionary with lock
                     lock (_botsDictLock)
                     {
                         pracUsedBots[claimedBot.UserId!.Value] = new Dictionary<string, object>();
@@ -2888,7 +2997,6 @@ namespace MatchZy
 
                     if (crouch)
                     {
-                        // ADDED: Validate MovementServices before accessing
                         if (claimedBot.PlayerPawn!.Value!.MovementServices != null)
                         {
                             var crouchBot = claimedBot;
@@ -2925,7 +3033,6 @@ namespace MatchZy
                     }
                     else
                     {
-                        // Your existing collision validation (already good!)
                         if (IsPlayerValid(botOwner) && IsPlayerValid(claimedBot) && botOwner.PlayerPawn != null && botOwner.PlayerPawn.IsValid && claimedBot.PlayerPawn != null && claimedBot.PlayerPawn.IsValid)
                         {
                             TemporarilyDisableCollisions(botOwner, claimedBot);
@@ -3080,7 +3187,6 @@ namespace MatchZy
 
         public void TemporarilyDisableCollisions(CCSPlayerController p1, CCSPlayerController p2)
         {
-            // PATCHED: Additional validation at method entry
             if (!IsPlayerValid(p1) || !IsPlayerValid(p2))
             {
                 Log($"[CollisionFix] Invalid player controller(s) - skipping collision disable");
@@ -3093,10 +3199,8 @@ namespace MatchZy
                 return;
             }
 
-            // PATCHED: Create unique key for this player pair
             string timerKey = $"{p1.UserId}_{p2.UserId}";
 
-            // PATCHED: Kill existing timer for this specific pair
             if (collisionGroupTimers.ContainsKey(timerKey))
             {
                 collisionGroupTimers[timerKey]?.Kill();
@@ -3113,7 +3217,6 @@ namespace MatchZy
             var p1p = p1.PlayerPawn;
             var p2p = p2.PlayerPawn;
 
-            // PATCHED: Store timer in dictionary with unique key
             var timer = AddTimer(
                 0.5f,
                 () =>
@@ -3127,7 +3230,6 @@ namespace MatchZy
                             return;
                         }
 
-                        // PATCHED: Additional null check for collision components
                         if (p1p.Value.Collision == null || p2p.Value.Collision == null)
                         {
                             Log($"[CollisionFix] Collision component null - cleaning up timer for {timerKey}");
@@ -3238,7 +3340,6 @@ namespace MatchZy
 
             int botUserId = closestBot.UserId.Value;
 
-            // Mark as being processed
             lock (_botsDictLock)
             {
                 if (_botsBeingProcessed.Contains(botUserId))
@@ -3249,12 +3350,10 @@ namespace MatchZy
                 _botsBeingProcessed.Add(botUserId);
             }
 
-            // Use NextFrame for safe execution
             Server.NextFrame(() =>
             {
                 try
                 {
-                    // Re-validate before kicking
                     if (closestBot.IsValid && closestBot.PlayerPawn?.IsValid == true && closestBot.Connected == PlayerConnectedState.Connected)
                     {
                         // Untrack the bot and pin bot_quota to what is left BEFORE the kick. With
@@ -3272,7 +3371,6 @@ namespace MatchZy
                         // kickid by the captured userid, not bot_kick <name> (names can repeat).
                         Server.ExecuteCommand($"kickid {botUserId}");
 
-                        // Release the processing mark after a small delay
                         AddTimer(
                             0.1f,
                             () =>
@@ -3286,7 +3384,6 @@ namespace MatchZy
                     }
                     else
                     {
-                        // Bot already invalid, just clean up
                         lock (_botsDictLock)
                         {
                             pracUsedBots.Remove(botUserId);
@@ -3313,7 +3410,6 @@ namespace MatchZy
                 _botsBeingProcessed.Clear();
             }
 
-            // Kill all collision timers
             if (collisionGroupTimers != null)
             {
                 foreach (var timer in collisionGroupTimers.Values)
@@ -3714,7 +3810,6 @@ namespace MatchZy
             // Force respawn before switching to spec to clear any noclip/movement state
             if (player.PlayerPawn?.IsValid == true && player.PlayerPawn.Value != null)
             {
-                // Reset movement type if noclip was enabled
                 if (player.PlayerPawn.Value.MoveType == MoveType_t.MOVETYPE_NOCLIP)
                 {
                     player.PlayerPawn.Value.MoveType = MoveType_t.MOVETYPE_WALK;
@@ -3816,7 +3911,6 @@ namespace MatchZy
             if (!RequirePractice(player))
                 return;
 
-            // Get all breakable entities including doors
             var entities = Utilities.FindAllEntitiesByDesignerName<CBreakable>("prop_dynamic").Concat(Utilities.FindAllEntitiesByDesignerName<CBreakable>("func_breakable")).Concat(Utilities.FindAllEntitiesByDesignerName<CBreakable>("prop_door_rotating")).Concat(Utilities.FindAllEntitiesByDesignerName<CBreakable>("func_door")).Concat(Utilities.FindAllEntitiesByDesignerName<CBreakable>("func_door_rotating"));
 
             foreach (var entity in entities)
@@ -4261,7 +4355,6 @@ namespace MatchZy
             }
         }
 
-        // RemoveGrenadeEntities SAFE
         public void RemoveGrenadeEntities()
         {
             if (!isPractice)
@@ -4380,12 +4473,10 @@ namespace MatchZy
             // We try to find the CFG in the cfg folder, if it is not there then we execute the default CFG.
             if (File.Exists(absolutePath))
             {
-                //Log($"[ExecDryRunCFG] Starting Dryrun! Executing Dryrun CFG from {dryrunCfgPath}");
                 ExecModeCfgAndRestart(dryrunCfgPath, "mp_restartgame 1;mp_warmup_end;");
             }
             else
             {
-                //Log($"[ExecDryRunCFG] Starting Dryrun! Dryrun CFG not found in {absolutePath}, using default CFG!");
                 Server.ExecuteCommand("ammo_grenade_limit_default 1;ammo_grenade_limit_flashbang 2;ammo_grenade_limit_total 4;bot_quota 0;cash_player_bomb_defused 300;cash_player_bomb_planted 300;cash_player_damage_hostage -30;cash_player_interact_with_hostage 300;cash_player_killed_enemy_default 300;cash_player_killed_enemy_factor 1;cash_player_killed_hostage -1000;cash_player_killed_teammate -300;cash_player_rescued_hostage 1000;cash_team_elimination_bomb_map 3250;cash_team_elimination_hostage_map_ct 3000;cash_team_elimination_hostage_map_t 3000;cash_team_hostage_alive 0;cash_team_hostage_interaction 600;cash_team_loser_bonus 1400;cash_team_loser_bonus_consecutive_rounds 500;cash_team_planted_bomb_but_defused 600;cash_team_rescued_hostage 600;cash_team_terrorist_win_bomb 3500;cash_team_win_by_defusing_bomb 3500;");
                 Server.ExecuteCommand("cash_team_win_by_hostage_rescue 2900;cash_team_win_by_time_running_out_bomb 3250;cash_team_win_by_time_running_out_hostage 3250;ff_damage_reduction_bullets 0.33;ff_damage_reduction_grenade 0.85;ff_damage_reduction_grenade_self 1;ff_damage_reduction_other 0.4;mp_afterroundmoney 0;mp_autokick 0;mp_autoteambalance 0;mp_backup_restore_load_autopause 1;mp_backup_round_auto 1;mp_buy_anywhere 0;mp_buy_during_immunity 0;mp_buytime 20;mp_c4timer 40;mp_ct_default_melee weapon_knife;mp_ct_default_primary \"\";mp_ct_default_secondary weapon_hkp2000;mp_death_drop_defuser 1;mp_death_drop_grenade 2;mp_death_drop_gun 1;mp_defuser_allocation 0;mp_drop_knife_enable 0;mp_display_kill_assists 1;mp_endmatch_votenextmap 0;mp_forcecamera 1;mp_free_armor 0;mp_freezetime 6;mp_friendlyfire 1;mp_give_player_c4 1;mp_halftime 1;mp_halftime_duration 15;mp_halftime_pausetimer 0;mp_ignore_round_win_conditions 0;mp_limitteams 0;mp_match_can_clinch 1;mp_match_end_restart 0;mp_maxmoney 16000;mp_maxrounds 24;mp_molotovusedelay 0;mp_overtime_enable 1;mp_overtime_halftime_pausetimer 0;mp_overtime_maxrounds 6;mp_overtime_startmoney 10000;mp_playercashawards 1;mp_randomspawn 0;mp_respawn_immunitytime 0;mp_respawn_on_death_ct 0;mp_respawn_on_death_t 0;mp_round_restart_delay 5;mp_roundtime 1.92;mp_roundtime_defuse 1.92;mp_roundtime_hostage 1.92;mp_solid_teammates 1;mp_starting_losses 1;mp_startmoney 16000;mp_t_default_melee weapon_knife;mp_t_default_primary \"\";mp_t_default_secondary weapon_glock;mp_teamcashawards 1;mp_timelimit 0;mp_weapons_allow_map_placed 1;mp_weapons_allow_zeus 1;mp_weapons_glow_on_ground 0;mp_win_panel_display_time 3;occlusion_test_async 0;spec_freeze_deathanim_time 0;spec_freeze_panel_extended_time 0;spec_freeze_time 2;spec_freeze_time_lock 2;spec_replay_enable 0;sv_allow_votes 1;sv_auto_full_alltalk_during_warmup_half_end 0;sv_coaching_enabled 1;sv_competitive_official_5v5 1;sv_deadtalk 1;sv_hibernate_postgame_delay 300;sv_holiday_mode 0;sv_ignoregrenaderadio 0;sv_occlude_players 1;sv_talk_enemy_dead 0;sv_talk_enemy_living 0;sv_voiceenable 1;tv_relayvoice 1;mp_team_timeout_max 4;mp_team_timeout_time 30;sv_vote_command_delay 0;cash_team_bonus_shorthanded 0;cash_team_loser_bonus_shorthanded 0;mp_spectators_max 20;mp_team_intro_time 0;mp_restartgame 3;mp_warmup_end;");
             }
@@ -4422,7 +4513,7 @@ namespace MatchZy
             // A .bot still waiting for its bot holds the quota think (HoldBotQuotaAdds).
             ReleaseBotQuotaAdds();
             RestorePracticeTeamSize();
-            QuietLagCompensationLog(false);
+            QuietShootingLog(false);
             // .bot / .botshoot set bot_stop/bot_freeze/bot_zombie 1 and bot_dont_shoot 1. They are cheat
             // cvars, so they can only be reset while sv_cheats is still on (same as LeaveModeOnUnload);
             // left at 1 the warmup and match bots stood still and never fired. bot_difficulty is left
@@ -4523,13 +4614,11 @@ namespace MatchZy
                         lastGrenadesData[userId][positionNumber].LoadPosition(player);
                         // Prime the cursor so a following no-arg .back steps older from here.
                         lastGrenadeBackCursor[userId] = positionNumber;
-                        // PrintToPlayerChat(player, $"Teleported to grenade of history position: {positionNumber+1}/{lastGrenadesData[userId].Count}");
                         PrintToPlayerChat(player, Localizer.ForPlayer(player, "matchzy.pm.tptogrenade", $"{positionNumber + 1}/{lastGrenadesData[userId].Count}"));
                     }
                 }
                 else
                 {
-                    // PrintToPlayerChat(player, $"Invalid value for !back command. Please specify a valid non-negative number. Usage: !back <number>");
                     PrintToPlayerChat(player, Localizer.ForPlayer(player, "matchzy.pm.backinvalidvalue"));
                     return;
                 }
@@ -4582,7 +4671,6 @@ namespace MatchZy
             if (string.IsNullOrEmpty(argString))
             {
                 int thrownCount = lastGrenadesData.ContainsKey(userId) ? lastGrenadesData[userId].Count : 0;
-                // ReplyToUserCommand(player, $"Usage: !throwindex <number> (You've thrown {thrownCount} grenades till now)");
                 ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.pm.throwindextonumber", thrownCount));
                 return;
             }
@@ -4598,13 +4686,11 @@ namespace MatchZy
                         positionNumber -= 1;
                         GrenadeThrownData grenadeThrown = lastGrenadesData[userId][positionNumber];
                         AddTimer(grenadeThrown.Delay, () => { if (isPractice && IsPlayerValid(player)) grenadeThrown.Throw(player, SmokeColorForThrow(player)); }, TimerFlags.STOP_ON_MAPCHANGE);
-                        // PrintToPlayerChat(player, $"Throwing grenade of history position: {positionNumber+1}/{lastGrenadesData[userId].Count}");
                         PrintToPlayerChat(player, Localizer.ForPlayer(player, "matchzy.pm.throwgrenadehistory", $"{positionNumber + 1}/{lastGrenadesData[userId].Count}"));
                     }
                 }
                 else
                 {
-                    // PrintToPlayerChat(player, $"'{arg}' is not a valid non-negative number for !throwindex command.");
                     PrintToPlayerChat(player, Localizer.ForPlayer(player, "matchzy.pm.backnegativenumber", arg));
                 }
             }
@@ -5152,13 +5238,11 @@ namespace MatchZy
             if (player == null || !player.IsValid)
                 return HookResult.Continue;
 
-            // Clean up the slot so next player gets fresh state
             if (playerImpacts.ContainsKey(player!.Slot))
             {
                 playerImpacts.Remove(player.Slot);
             }
 
-            // Reset grenade preview for this slot
             _pipPreviewEnabled[player.Slot] = practicePreviewDefault.Value;
 
             try
@@ -5246,7 +5330,6 @@ namespace MatchZy
             return HookResult.Continue;
         }
 
-        // impacts
         private Dictionary<int, bool> playerImpacts = new Dictionary<int, bool>();
 
         [ConsoleCommand("css_impacts", "Toggles sv_showimpacts in practice mode")]
@@ -5267,7 +5350,6 @@ namespace MatchZy
 
             bool currentState = playerImpacts[player.Slot];
 
-            // Toggle it
             bool enabled = !currentState;
             playerImpacts[player.Slot] = enabled;
 
@@ -5290,14 +5372,11 @@ namespace MatchZy
             if (!IsPlayerValid(player))
                 return;
 
-            // Toggle the player's personal preference
             bool enabled = !_pipPreviewEnabled[player!.Slot];
             _pipPreviewEnabled[player.Slot] = enabled;
 
-            // Apply it client-side only
             player.ReplicateConVar("sv_grenade_trajectory_prac_pipreview", enabled ? "1" : "0");
 
-            // Notify only the player (not all chat)
             player.PrintToChat($" {Localizer.ForPlayer(player, "matchzy.prac.grenadepreviewcam", Localizer.ForPlayer(player, enabled ? "matchzy.cc.enabled" : "matchzy.cc.disabled"))}");
         }
 
@@ -5427,16 +5506,21 @@ namespace MatchZy
 
         // Draws the numbered box at every competitive spawn and arms the USE teleport. Also used at
         // practice start when matchzy_spawn_markers_enabled_default is on.
-        public void ShowAllSpawnMarkers()
+        // keepNadeMarkers: the redraw after a round restart. RemoveSpawnBeams also takes the
+        // .shownades markers down, which that redraw has to leave alone.
+        public void ShowAllSpawnMarkers(bool keepNadeMarkers = false)
         {
-            RemoveSpawnBeams();   // clears the flag + list too
+            if (keepNadeMarkers)
+                ClearSpawnMarkerEntities();
+            else
+                RemoveSpawnBeams();   // clears the flag + list too
             if (spawnsData.Values.Any(list => list.Count == 0))
                 GetSpawns();
             // Numbered like .spawn / .ctspawn / .tspawn: 1-based index into the team's list.
             var ctSpawns = spawnsData[(byte)CsTeam.CounterTerrorist];
             for (int i = 0; i < ctSpawns.Count; i++)
             {
-                ShowSpawnMarker(ctSpawns[i], Color.DeepSkyBlue, i + 1, "CT");
+                ShowSpawnMarker(ctSpawns[i], Color.DodgerBlue, i + 1, "CT");
                 activeSpawnMarkers.Add(ctSpawns[i]);
             }
             var tSpawns = spawnsData[(byte)CsTeam.Terrorist];
@@ -5483,7 +5567,7 @@ namespace MatchZy
             {
                 if (!IsPlayerValid(player))
                     return;
-                TeleportUpright(player, target.PlayerPosition, target.PlayerAngle);
+                TeleportUpright(player, SpawnStandPosition(target.PlayerPosition), target.PlayerAngle);
                 ArmSmokeSpawnTimer(player);
             });
         }
@@ -5516,8 +5600,41 @@ namespace MatchZy
                 float floorZ = i < spawnMarkerVisuals.Count ? spawnMarkerVisuals[i].FloorZ : sp.Z;
                 markers.Add((new System.Numerics.Vector3(sp.X, sp.Y, sp.Z), floorZ));
             }
-            return SpawnPickLogic.PickMarker(new System.Numerics.Vector3(origin.X, origin.Y, origin.Z), eye, forward, markers);
+            int picked = SpawnPickLogic.PickMarker(new System.Numerics.Vector3(origin.X, origin.Y, origin.Z), eye, forward, markers);
+            // The pick is by angle only, so a spawn behind a wall was "aimed at" too: its name
+            // came up while looking at the wall, and E went through it. Needs a clear line to
+            // the box. Without the trace API (stock CounterStrikeSharp) the pick stays as it was.
+            if (picked >= 0 && picked < markers.Count && HasCssTraceApi
+                && !SpawnMarkerInSight(new Vector(eye.X, eye.Y, eye.Z), markers[picked].Spawn, markers[picked].FloorZ, pawn))
+                return -1;
+            return picked;
         }
+
+        // Clear line from the eye to the spawn box at three heights (one is enough: a box half
+        // behind a crate still counts). A hit right at the box is the box's own floor or a prop on it.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static bool SpawnMarkerInSight(Vector eye, System.Numerics.Vector3 spawn, float floorZ, CCSPlayerPawn ignore)
+        {
+#if HAS_CSS_TRACE
+            var opts = new TraceOptions { InteractsWith = Contents.Solid };
+            for (int i = 0; i < SpawnMarkerSightHeights.Length; i++)
+            {
+                var target = new Vector(spawn.X, spawn.Y, floorZ + SpawnMarkerSightHeights[i]);
+                var tr = Trace.TraceEndShape(eye, target, ignore, opts);
+                if (!tr.DidHit())
+                    return true;
+                var hp = tr.HitPoint;
+                float hx = hp.X - target.X, hy = hp.Y - target.Y, hz = hp.Z - target.Z;
+                if (hx * hx + hy * hy + hz * hz <= 24f * 24f)
+                    return true;
+            }
+            return false;
+#else
+            return true;
+#endif
+        }
+
+        private static readonly float[] SpawnMarkerSightHeights = { 36f, 64f, 8f };
 
         [ConsoleCommand("css_spawns", "Toggles the competitive spawn markers")]
         public void OnToggleSpawnsCommand(CCSPlayerController? player, CommandInfo? command)
@@ -5643,7 +5760,7 @@ namespace MatchZy
 
             if (closestIndex < 0)
                 return;
-            TeleportUpright(player, teamSpawns[closestIndex].PlayerPosition, teamSpawns[closestIndex].PlayerAngle);
+            TeleportUpright(player, SpawnStandPosition(teamSpawns[closestIndex].PlayerPosition), teamSpawns[closestIndex].PlayerAngle);
         }
 
         public void TeleportPlayerToWorstSpawn(CCSPlayerController player, byte teamNum)
@@ -5676,7 +5793,7 @@ namespace MatchZy
 
             if (farthestIndex < 0)
                 return;
-            TeleportUpright(player, teamSpawns[farthestIndex].PlayerPosition, teamSpawns[farthestIndex].PlayerAngle);
+            TeleportUpright(player, SpawnStandPosition(teamSpawns[farthestIndex].PlayerPosition), teamSpawns[farthestIndex].PlayerAngle);
         }
     }
 }

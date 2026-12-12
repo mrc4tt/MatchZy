@@ -225,6 +225,11 @@ namespace MatchZy
         private void TickLineupMarks()
         {
             int tick = Server.TickCount;
+            // Same self-heal as the spawn boxes, once a second: a round restart removes every
+            // mark. Only when all of them are gone, so one mark the game refused cannot make
+            // this rebuild the library every second.
+            if (tick % 64 == 32 && grenadeLibraryActive && NadeMarkersAllGone())
+                Server.NextFrame(RedrawLostPracticeMarkers);
             // The marks are there without anyone asking (once per player and map; .hidenades stays off).
             if (tick % 64 == 0)
                 foreach (var player in Utilities.GetPlayers())
@@ -249,6 +254,7 @@ namespace MatchZy
                 }
 
             // Held long enough on a mark: its edit menu.
+            if (nadeUseHold.Count > 0)
             foreach (var (slot, hold) in nadeUseHold.ToList())
             {
                 var player = Utilities.GetPlayerFromSlot(slot);

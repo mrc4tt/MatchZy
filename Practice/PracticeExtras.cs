@@ -205,11 +205,11 @@ namespace MatchZy
             try { RestoreNadeSpeed(); }
             catch (Exception e) { Log($"[PracticeExtras] unload nadespeed: {e.Message}"); }
             // On a hot reload nothing else leaves practice (LeaveModeOnUnload is skipped) and the
-            // new instance does not know practice was on: the quiet LagCompensation channel and a
+            // new instance does not know practice was on: the quiet Shooting logging channel and a
             // held bot quota (bot_join_delay) would stay for good. Both are no-ops when not active;
             // a tier0 channel flag and a console command, no entity involved.
-            try { QuietLagCompensationLog(false); }
-            catch (Exception e) { Log($"[PracticeExtras] unload lagcomp log: {e.Message}"); }
+            try { QuietShootingLog(false); }
+            catch (Exception e) { Log($"[PracticeExtras] unload shooting log: {e.Message}"); }
             try { ReleaseBotQuotaAdds(); }
             catch (Exception e) { Log($"[PracticeExtras] unload bot quota: {e.Message}"); }
             if (!touchEntities)

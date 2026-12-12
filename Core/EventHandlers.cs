@@ -144,7 +144,6 @@ public partial class MatchZy
             }
 
 
-            // Set ready status based on game state
             if (readyAvailable && !matchStarted)
             {
                 playerReadyStatus[userId] = (matchConfig.MinPlayersToReady == -1);
@@ -166,7 +165,6 @@ public partial class MatchZy
             // then skipped so an admin gets one line instead of two.
             bool adminModeLineShown = false;
 
-            // First player connection handling
             if (GetRealPlayersCount() == 1)
             {
                 if (readyAvailable && !matchStarted)
@@ -285,6 +283,35 @@ public partial class MatchZy
         }
     }
 
+    // Player stats reach matchzy_stats_players at round_end, for the players in playerData. A
+    // leaving player is removed from playerData without a write, so the kills and the death of
+    // the round they left in were lost when no later round_end wrote their row again: the map's
+    // last round, or a player who did not come back. Write the row while the controller still
+    // has its scoreboard stats.
+    private void WriteLeavingPlayerStats(CCSPlayerController player, int userId)
+    {
+        try
+        {
+            if (!isMatchLive || currentMapFinished || liveMatchId == -1)
+                return;
+            if (player.IsBot || player.IsHLTV || !playerData.ContainsKey(userId))
+                return;
+
+            var (playerStats, _, _) = GetPlayerStatsDict();
+            if (!playerStats.TryGetValue(player.SteamID, out var leavingStats))
+                return;
+
+            long matchId = liveMatchId;
+            int mapNumber = matchConfig.CurrentMapNumber;
+            var row = new Dictionary<long, Dictionary<string, object>> { [(long)player.SteamID] = leavingStats };
+            Task.Run(() => database.UpdatePlayerStatsAsync(matchId, mapNumber, row));
+        }
+        catch (Exception e)
+        {
+            Log($"[WriteLeavingPlayerStats FATAL] {e.Message}");
+        }
+    }
+
     public HookResult EventPlayerDisconnectHandler(EventPlayerDisconnect @event, GameEventInfo info)
     {
         try
@@ -362,6 +389,7 @@ public partial class MatchZy
             }
             _readyStatusDirty = true;
 
+            WriteLeavingPlayerStats(player, userId);
             playerData.Remove(userId);
             infernoStartTimes.Remove(userId);
 
@@ -380,7 +408,6 @@ public partial class MatchZy
             // valid, or a reconnect into this slot became an unfiltered engine coach.
             try { OnSpectatorCoachDisconnect(player); } catch (Exception e) { Log($"[EventPlayerDisconnect] spectator coach cleanup: {e.Message}"); }
 
-            // Cleanup practice mode data
             noFlashList.Remove(userId);
             lastGrenadesData.Remove(userId);
             lastGrenadeBackCursor.Remove(userId);
@@ -423,11 +450,6 @@ public partial class MatchZy
     {
         // EventCsWinPanelRound has stopped firing after Arms Race update, hence we handle knife round winner in EventRoundEnd.
 
-        // Log($"[EventCsWinPanelRound PRE] finalEvent: {@event.FinalEvent}");
-        // if (isKnifeRound && matchStarted)
-        // {
-        //     HandleKnifeWinner(@event);
-        // }
         return HookResult.Continue;
     }
 
@@ -587,6 +609,7 @@ public partial class MatchZy
         {
             // A new round has no planted bomb: the cached site must not leak into this round.
             plantedBombSite = null;
+            RestorePracticeMarkersAfterRoundRestart();
             // The engine swapped the teams in the restart that started this round.
             teamSidesAheadOfEngine = false;
             // "Game commencing": a match that went live with an empty team (players joined later,
@@ -1045,10 +1068,8 @@ public partial class MatchZy
 
             int userId = player.UserId.Value;
 
-            // Toggle ready status when player pings
             if (playerReadyStatus.TryGetValue(userId, out bool currentStatus))
             {
-                // Toggle the ready status
                 playerReadyStatus[userId] = !currentStatus;
                 _readyStatusDirty = true;
 
@@ -1074,7 +1095,6 @@ public partial class MatchZy
                     PrintToPlayerChat(player, Localizer.ForPlayer(player, "matchzy.ready.markedunready"));
                 }
 
-                // Check if all players are ready to start the match
                 AddTimer(afterReadyDelay, () => CheckLiveRequired());
             }
 

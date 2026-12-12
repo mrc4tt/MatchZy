@@ -53,13 +53,11 @@ namespace MatchZy
                 return;
             }
 
-            //
             (int t1score, int t2score) = GetTeamsScore();
             int playerTeamScore = 0;
             int opponentTeamScore = 0;
             string playerTeamName = GetTeamName(playerTeam);
 
-            // Define MatchTeam for the player's team
             Team? playerMatchTeam = null;
             if (playerTeam == CsTeam.CounterTerrorist)
             {
@@ -90,7 +88,6 @@ namespace MatchZy
                 }
             }
 
-            // Проверяем, что команда проигрывает на 6 или более раундов
             int scoreDifference = opponentTeamScore - playerTeamScore;
             if (scoreDifference < 6)
             {
@@ -98,10 +95,8 @@ namespace MatchZy
                 return;
             }
 
-            // Подсчитываем общее количество игроков в команде
             var teamPlayers = playerData.Values.Where(p => IsPlayerValid(p) && p.Team == playerTeam).ToList();
 
-            // Добавляем голос игрока
             if (!player.UserId.HasValue)
                 return;
 
@@ -122,10 +117,8 @@ namespace MatchZy
 
             PrintLocalizedToAll("matchzy.matchmsg.ggvoted", player.PlayerName, currentVotes, votesNeeded, playerTeamName, playerTeamScore, opponentTeamScore);
 
-            // Проверяем, достаточно ли голосов
             if (currentVotes >= votesNeeded)
             {
-                // Финальная проверка счета перед сдачей
                 (int finalT1score, int finalT2score) = GetTeamsScore();
                 int finalPlayerTeamScore = 0;
                 int finalOpponentTeamScore = 0;
@@ -157,7 +150,6 @@ namespace MatchZy
                     }
                 }
 
-                // Проверяем, что команда все еще проигрывает на 6+ раундов
                 int finalScoreDifference = finalOpponentTeamScore - finalPlayerTeamScore;
                 if (finalScoreDifference < 6)
                 {
@@ -166,7 +158,6 @@ namespace MatchZy
                     return;
                 }
 
-                // Команда сдается - определяем победителя
                 CsTeam winnerTeam = playerTeam == CsTeam.CounterTerrorist ? CsTeam.Terrorist : CsTeam.CounterTerrorist;
                 string winnerTeamName = GetTeamName(winnerTeam);
 
@@ -178,7 +169,6 @@ namespace MatchZy
             }
             else
             {
-                // Устанавливаем таймер для сброса голосов через 60 секунд
                 if (ggResetTimers.TryGetValue(playerTeam, out var oldTimer))
                     oldTimer?.Kill();
                 ggResetTimers[playerTeam] = AddTimer(
@@ -232,13 +222,11 @@ namespace MatchZy
             ggVotes[CsTeam.Terrorist].Clear();
         }
 
-        // Вызывать при завершении матча
         private void OnMatchEnd()
         {
             ResetGGVotes();
         }
 
-        // Вызывать при смене сторон для сброса голосов GG
         public void OnSideSwitch()
         {
             ResetGGVotes();

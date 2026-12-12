@@ -19,7 +19,6 @@ namespace MatchZy
             pendingRestoreFileName = "";
             isSleep = true;
 
-            // Reset player settings before leaving practice
             ResetAllPlayerPracticeSettings(enteringPractice: false);
             CleanupAllCollisionTimers();
 
@@ -32,7 +31,6 @@ namespace MatchZy
             isSideSelectionPhase = false;
             isMatchLive = false;
 
-            // Kill ready status hint timer
             readyStatusHintTimer?.Kill();
             readyStatusHintTimer = null;
 
@@ -40,12 +38,10 @@ namespace MatchZy
 
             if (File.Exists(Path.Join(Server.GameDirectory + "/csgo/cfg", sleepCfgPath)))
             {
-                //Log($"Starting Sleep Mode! Executing Sleep CFG from {sleepCfgPath}");
                 ExecModeCfg(sleepCfgPath);
             }
             else
             {
-                //Log($"Starting Sleep Mode! Sleep CFG not found in {absolutePath}, using default CFG!");
                 CleanupAllCollisionTimers();
                 ExecUnpracCommands();
                 Server.ExecuteCommand("""exec gamemode_competitive.cfg;""");
@@ -67,7 +63,6 @@ namespace MatchZy
 
             if (matchStarted)
             {
-                // ReplyToUserCommand(player, "Sleep Mode cannot be started when a match has been started!");
                 ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.sleep.sleepwhenmatchstared"));
                 return;
             }

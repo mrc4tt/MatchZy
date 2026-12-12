@@ -447,5 +447,12 @@ namespace MatchZy
             plantedBombBlowTime = found ? c4!.C4Blow : null;
             return plantedBombSite ?? "unknown";
         }
+
+        // round_end.bomb_site: "a" / "b", empty when no bomb was planted this round.
+        private string RoundEndBombSite()
+        {
+            string site = GetPlantedBombSite();
+            return site == "unknown" ? "" : site.ToLowerInvariant();
+        }
     }
 }

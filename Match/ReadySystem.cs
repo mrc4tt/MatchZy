@@ -31,8 +31,6 @@ public partial class MatchZy
 
     public bool IsTeamReady(int team)
     {
-        // if (matchStarted) return true;
-
         // The bot team cannot type .ready.
         if (IsBotSide(team))
             return true;
