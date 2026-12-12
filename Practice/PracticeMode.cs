@@ -1133,7 +1133,7 @@ namespace MatchZy
             float z = visual.FloorZ + spawnMarkerFloorLift;
             foreach (float half in new[] { spawnMarkerHalfSize })
             {
-                foreach (uint raw in DrawFloorBox(p.X, p.Y, z, half, color, spawn.PlayerAngle.Y, spawnMarkerEdgeWidth))
+                foreach (uint raw in DrawFloorBox(p.X, p.Y, z, half, color, spawn.PlayerAngle.Y, spawnMarkerEdgeWidth, followFloor: true))
                 {
                     spawnMarkerEntities.Add(raw);
                     visual.Edges.Add(raw);
@@ -1165,7 +1165,10 @@ namespace MatchZy
         // A flat square outline (4 beams) centered on (cx, cy) at height z. Returns the raw entity
         // handles so the caller can track and remove them. Shared by .showspawns and .showbotspawn.
         // yaw turns the square around its centre, so it lines up with the way the spawn faces.
-        private List<uint> DrawFloorBox(float cx, float cy, float z, float halfSize, Color color, float yaw = 0.0f, float width = 4.0f)
+        // followFloor: each corner sits on the floor below it. On a slope, steps or a kerb a flat
+        // square at the height of its centre ran into the ground on the uphill side, so only part
+        // of the outline showed.
+        private List<uint> DrawFloorBox(float cx, float cy, float z, float halfSize, Color color, float yaw = 0.0f, float width = 4.0f, bool followFloor = false)
         {
             var handles = new List<uint>(4);
             float h = halfSize;
@@ -1176,6 +1179,27 @@ namespace MatchZy
             var corners = new (float X, float Y)[4];
             for (int c = 0; c < 4; c++)
                 corners[c] = (cx + local[c].X * cos - local[c].Y * sin, cy + local[c].X * sin + local[c].Y * cos);
+            var cornerZ = new float[] { z, z, z, z };
+            if (followFloor)
+            {
+                for (int c = 0; c < 4; c++)
+                {
+                    try
+                    {
+                        // From a little above the box to a step below it. A hit outside that
+                        // range is a wall, a body or a ledge far down: that corner keeps the
+                        // height of the centre.
+                        var top = new System.Numerics.Vector3(corners[c].X, corners[c].Y, z + 18f);
+                        var bottom = new System.Numerics.Vector3(corners[c].X, corners[c].Y, z - 40f);
+                        if (FinderTrace(top, bottom, out var hit, out _, out _) && hit.Z < z + 12f && hit.Z > z - 36f)
+                            cornerZ[c] = hit.Z + spawnMarkerFloorLift;
+                    }
+                    catch
+                    {
+                        // No trace API: flat box.
+                    }
+                }
+            }
             for (int i = 0; i < 4; i++)
             {
                 var a = corners[i];
@@ -1191,8 +1215,8 @@ namespace MatchZy
                 beam.Render = color;
                 beam.EndPos.X = b.X;
                 beam.EndPos.Y = b.Y;
-                beam.EndPos.Z = z;
-                beam.Teleport(new Vector(a.X, a.Y, z), new QAngle(0, 0, 0), new Vector(0, 0, 0));
+                beam.EndPos.Z = cornerZ[(i + 1) % 4];
+                beam.Teleport(new Vector(a.X, a.Y, cornerZ[i]), new QAngle(0, 0, 0), new Vector(0, 0, 0));
                 beam.DispatchSpawn();
                 handles.Add(beam.EntityHandle.Raw);
             }
@@ -1226,13 +1250,24 @@ namespace MatchZy
             // and the number hung in the air.
             try
             {
-                if (FinderPlayerDrop(new System.Numerics.Vector3(spawn.X, spawn.Y, spawn.Z), null, out var feet, out _))
+                var from = new System.Numerics.Vector3(spawn.X, spawn.Y, spawn.Z);
+                if (FinderPlayerDrop(from, null, out var feet, out _))
                 {
                     float drop = spawn.Z + 2f - feet.Z;
-                    // Less than that: the drop started inside something (a player standing on the
-                    // spawn). Not cached, so the next .showspawns measures again.
+                    // Less than that: the drop started inside something, in practice the player or
+                    // bot standing on this spawn. The boxes are drawn the moment practice starts,
+                    // when everyone still stands on a spawn, and that box was left at the height
+                    // of the spawn entity, in the air. Measured again through whoever stands there.
                     if (drop < spawnMarkerMinTraceDrop)
-                        return NavOrSpawnFloorZ(spawn);
+                    {
+                        var occupant = PawnStandingOnSpawn(spawn);
+                        if (occupant == null || !FinderPlayerDrop(from, occupant, out feet, out _))
+                            return NavOrSpawnFloorZ(spawn);
+                        drop = spawn.Z + 2f - feet.Z;
+                        // Still blocked (a second body, a prop): not cached, measured again next time.
+                        if (drop < spawnMarkerMinTraceDrop)
+                            return NavOrSpawnFloorZ(spawn);
+                    }
                     if (drop <= spawnMarkerMaxTraceDrop)
                     {
                         spawnFloorZCache[key] = feet.Z;
@@ -1247,6 +1282,24 @@ namespace MatchZy
             floorZ = NavOrSpawnFloorZ(spawn);
             spawnFloorZCache[key] = floorZ;
             return floorZ;
+        }
+
+        // The living pawn whose body covers this spawn point, or null.
+        private static CCSPlayerPawn? PawnStandingOnSpawn(Vector spawn)
+        {
+            foreach (var p in Utilities.GetPlayers())
+            {
+                if (p == null || !p.IsValid || !p.PawnIsAlive)
+                    continue;
+                var pawn = p.PlayerPawn.Value;
+                var o = pawn?.AbsOrigin;
+                if (pawn == null || !pawn.IsValid || o == null)
+                    continue;
+                float dx = o.X - spawn.X, dy = o.Y - spawn.Y, dz = o.Z - spawn.Z;
+                if (dx * dx + dy * dy <= 34f * 34f && dz > -80f && dz < 80f)
+                    return pawn;
+            }
+            return null;
         }
 
         // Where a player stands on this spawn. Spawn entities can sit well above the floor (the
@@ -1397,12 +1450,26 @@ namespace MatchZy
             spawnMarkerAimedByPlayer.Clear();
         }
 
+        private int _spawnMarkerAliveCheck;
+
         private void SpawnMarkerHoverTick()
         {
             try
             {
                 if (!spawnMarkersActive || !isPractice)
                     return;
+                // Self-heal twice a second, whatever removed the boxes: the redraw on round_start
+                // alone did not bring them back after .rs / .rr. Next frame, because the redraw
+                // restarts this timer.
+                if (++_spawnMarkerAliveCheck >= 5)
+                {
+                    _spawnMarkerAliveCheck = 0;
+                    if (!SpawnMarkerEntitiesAlive())
+                    {
+                        Server.NextFrame(RedrawLostPracticeMarkers);
+                        return;
+                    }
+                }
                 var hovered = new HashSet<int>();
                 var eyes = new List<(float X, float Y, float Z)>();
                 foreach (var player in Utilities.GetPlayers())
@@ -1480,7 +1547,7 @@ namespace MatchZy
             {
                 if (spawnMarkersActive && !SpawnMarkerEntitiesAlive())
                     ShowAllSpawnMarkers(keepNadeMarkers: true);
-                if (grenadeLibraryActive && nadeMarkerEntities.Any(e => e == null || !e.IsValid))
+                if (grenadeLibraryActive && NadeMarkersAllGone())
                 {
                     var viewer = Utilities.GetPlayers().FirstOrDefault(p => IsPlayerValid(p) && _nadeViewers.Contains(p.SteamID));
                     if (viewer != null)
@@ -1491,6 +1558,19 @@ namespace MatchZy
             {
                 Log($"[PracticeMarkers] redraw after round restart: {e.Message}");
             }
+        }
+
+        // Every drawn lineup mark has been removed by the game (and there were some).
+        private bool NadeMarkersAllGone()
+        {
+            if (nadeMarkerEntities.Count == 0)
+                return false;
+            foreach (var ent in nadeMarkerEntities)
+            {
+                if (ent != null && ent.IsValid)
+                    return false;
+            }
+            return true;
         }
 
         private bool SpawnMarkerEntitiesAlive()
@@ -5446,7 +5526,7 @@ namespace MatchZy
             var tSpawns = spawnsData[(byte)CsTeam.Terrorist];
             for (int i = 0; i < tSpawns.Count; i++)
             {
-                ShowSpawnMarker(tSpawns[i], Color.Red, i + 1, "T");
+                ShowSpawnMarker(tSpawns[i], Color.Orange, i + 1, "T");
                 activeSpawnMarkers.Add(tSpawns[i]);
             }
             // Arm the +use teleport now that markers are drawn.
@@ -5520,8 +5600,41 @@ namespace MatchZy
                 float floorZ = i < spawnMarkerVisuals.Count ? spawnMarkerVisuals[i].FloorZ : sp.Z;
                 markers.Add((new System.Numerics.Vector3(sp.X, sp.Y, sp.Z), floorZ));
             }
-            return SpawnPickLogic.PickMarker(new System.Numerics.Vector3(origin.X, origin.Y, origin.Z), eye, forward, markers);
+            int picked = SpawnPickLogic.PickMarker(new System.Numerics.Vector3(origin.X, origin.Y, origin.Z), eye, forward, markers);
+            // The pick is by angle only, so a spawn behind a wall was "aimed at" too: its name
+            // came up while looking at the wall, and E went through it. Needs a clear line to
+            // the box. Without the trace API (stock CounterStrikeSharp) the pick stays as it was.
+            if (picked >= 0 && picked < markers.Count && HasCssTraceApi
+                && !SpawnMarkerInSight(new Vector(eye.X, eye.Y, eye.Z), markers[picked].Spawn, markers[picked].FloorZ, pawn))
+                return -1;
+            return picked;
         }
+
+        // Clear line from the eye to the spawn box at three heights (one is enough: a box half
+        // behind a crate still counts). A hit right at the box is the box's own floor or a prop on it.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static bool SpawnMarkerInSight(Vector eye, System.Numerics.Vector3 spawn, float floorZ, CCSPlayerPawn ignore)
+        {
+#if HAS_CSS_TRACE
+            var opts = new TraceOptions { InteractsWith = Contents.Solid };
+            for (int i = 0; i < SpawnMarkerSightHeights.Length; i++)
+            {
+                var target = new Vector(spawn.X, spawn.Y, floorZ + SpawnMarkerSightHeights[i]);
+                var tr = Trace.TraceEndShape(eye, target, ignore, opts);
+                if (!tr.DidHit())
+                    return true;
+                var hp = tr.HitPoint;
+                float hx = hp.X - target.X, hy = hp.Y - target.Y, hz = hp.Z - target.Z;
+                if (hx * hx + hy * hy + hz * hz <= 24f * 24f)
+                    return true;
+            }
+            return false;
+#else
+            return true;
+#endif
+        }
+
+        private static readonly float[] SpawnMarkerSightHeights = { 36f, 64f, 8f };
 
         [ConsoleCommand("css_spawns", "Toggles the competitive spawn markers")]
         public void OnToggleSpawnsCommand(CCSPlayerController? player, CommandInfo? command)
