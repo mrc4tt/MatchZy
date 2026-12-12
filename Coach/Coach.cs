@@ -1166,7 +1166,7 @@ public partial class MatchZy
             if (!matchStarted)
                 return HookResult.Continue;
             var victim = @event.Userid;
-            if (victim == null || !victim.IsValid || victim.TeamNum != (int)CsTeam.Terrorist || !GetAllCoaches().Contains(victim))
+            if (victim == null || !victim.IsValid || victim.TeamNum != (int)CsTeam.Terrorist || !IsMatchCoach(victim))
                 return HookResult.Continue;
             var o = victim.PlayerPawn.Value?.AbsOrigin;
             if (o == null)

@@ -1081,6 +1081,11 @@ namespace MatchZy
             {
                 using IDbConnection conn = CreateNewConnection();
                 conn.Open();
+                // SQLite commits (and syncs the file) once per statement outside a transaction: ten
+                // players were ten syncs a round, on the disk the demo and the round backup are
+                // written to. One transaction is one sync. A row that fails only undoes itself, the
+                // others still commit. MySQL keeps its per-row commits.
+                using IDbTransaction? tx = conn is SqliteConnection ? conn.BeginTransaction() : null;
 
                 foreach (var kvp in playerStatsDictionary)
                 {
@@ -1251,7 +1256,7 @@ namespace MatchZy
                     string originalName = nameValue?.ToString() ?? string.Empty;
                     try
                     {
-                        await conn.ExecuteAsync(sqlQuery, RowParams(nameValue));
+                        await conn.ExecuteAsync(sqlQuery, RowParams(nameValue), tx);
                         written++;
                     }
                     catch (Exception rowEx)
@@ -1264,7 +1269,7 @@ namespace MatchZy
                         {
                             try
                             {
-                                await conn.ExecuteAsync(sqlQuery, RowParams(asciiName));
+                                await conn.ExecuteAsync(sqlQuery, RowParams(asciiName), tx);
                                 written++;
                                 retried = true;
                                 Log($"[UpdatePlayerStats] Steamid {steamid64} written with ASCII name '{asciiName}' after: {DescribeException(rowEx)}");
@@ -1278,6 +1283,8 @@ namespace MatchZy
                             Log($"[UpdatePlayerStats - ERROR] Skipped steamid {steamid64} (name '{originalName}'): {DescribeException(rowEx)}");
                     }
                 }
+
+                tx?.Commit();
 
                 if (written != playerStatsDictionary.Count)
                 {

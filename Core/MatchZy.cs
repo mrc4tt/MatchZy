@@ -1905,10 +1905,21 @@ namespace MatchZy
                         return HookResult.Continue;
                     }
 
+                    // Everything below is dot-command dispatch. An ordinary chat line was trimmed,
+                    // lower-cased, split and compared against some sixty command words first.
+                    string? chatText = @event.Text;
+                    if (chatText == null)
+                        return HookResult.Continue;
+                    int firstChar = 0;
+                    while (firstChar < chatText.Length && char.IsWhiteSpace(chatText[firstChar]))
+                        firstChar++;
+                    if (firstChar >= chatText.Length || chatText[firstChar] != '.')
+                        return HookResult.Continue;
+
                     var playerUserId = NativeAPI.GetUseridFromIndex(index);
 
-                    var originalMessage = @event.Text.Trim();
-                    var message = @event.Text.Trim().ToLower();
+                    var originalMessage = chatText.Trim();
+                    var message = originalMessage.ToLower();
 
                     var parts = originalMessage.Split(' ');
                     var messageCommand = parts.Length > 0 ? parts[0] : string.Empty;
