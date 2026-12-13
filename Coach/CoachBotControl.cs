@@ -28,13 +28,19 @@ namespace MatchZy
         {
             if (!matchStarted || matchzyTeam1.coach.Count + matchzyTeam2.coach.Count == 0)
                 return;
-            foreach (var coach in matchzyTeam1.coach.Concat(matchzyTeam2.coach))
-            {
-                if (coach == null || !coach.IsValid || !coach.CanControlObservedBot)
-                    continue;
-                coach.CanControlObservedBot = false;
-                Utilities.SetStateChanged(coach, "CCSPlayerController", "m_bCanControlObservedBot");
-            }
+            // Twice a tick: plain loops, no Concat iterator allocated on each call.
+            foreach (var coach in matchzyTeam1.coach)
+                ForbidCoachBotControl(coach);
+            foreach (var coach in matchzyTeam2.coach)
+                ForbidCoachBotControl(coach);
+        }
+
+        private static void ForbidCoachBotControl(CCSPlayerController? coach)
+        {
+            if (coach == null || !coach.IsValid || !coach.CanControlObservedBot)
+                return;
+            coach.CanControlObservedBot = false;
+            Utilities.SetStateChanged(coach, "CCSPlayerController", "m_bCanControlObservedBot");
         }
 
         // Safety net when the engine lets the takeover through anyway: end it at once. The coach's

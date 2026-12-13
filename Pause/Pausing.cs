@@ -78,7 +78,6 @@ public partial class MatchZy
         if (!isMatchLive)
             return;
 
-        // Handle console usage
         if (player == null)
         {
             ForcePauseMatch(player, command);
@@ -122,7 +121,6 @@ public partial class MatchZy
         if (maxTechPausesAllowed.Value <= 0 && !Get5TechPauseMode)
             return;
 
-        // Initialize team if it doesn't exist yet in the dictionary
         if (!reverseTeamSides.ContainsKey("CT") || !reverseTeamSides.ContainsKey("TERRORIST"))
         {
             ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.pausemsg.sidesnotinitialized"));
@@ -131,7 +129,6 @@ public partial class MatchZy
 
         Team playerTeam = (player!.Team == CsTeam.CounterTerrorist) ? reverseTeamSides["CT"] : reverseTeamSides["TERRORIST"];
 
-        // Ensure this team is in our tracking dictionary
         if (!technicalPauseUsed.ContainsKey(playerTeam))
         {
             technicalPauseUsed[playerTeam] = 0;
@@ -153,17 +150,14 @@ public partial class MatchZy
         // them by side named the opponent in the second half.
         string teamName = playerTeam.teamName;
 
-        // Use default names if convars are empty
         if (string.IsNullOrEmpty(teamName))
         {
             teamName = player.Team == CsTeam.CounterTerrorist ? "Counter-Terrorists" : "Terrorists";
         }
 
-        // Execute pause command
         Server.ExecuteCommand("mp_pause_match");
         isPaused = true;
 
-        // Reset unpause data to allow normal unpause functionality
         unpauseData["ct"] = false;
         unpauseData["t"] = false;
         unpauseData["pauseTeam"] = playerTeam.teamName;
@@ -172,7 +166,6 @@ public partial class MatchZy
         isAutoPaused = false;
         autoPauseReason = null;
 
-        // Announce the technical pause
         if (maxTechPausesAllowed.Value > 0)
         {
             int techPausesLeft = maxTechPausesAllowed.Value - technicalPauseUsed[playerTeam] - (Get5TechPauseMode ? 1 : 0);
@@ -221,7 +214,6 @@ public partial class MatchZy
             }, TimerFlags.REPEAT | TimerFlags.STOP_ON_MAPCHANGE);
         }
 
-        // Send webhook for live scorebot
         if (!string.IsNullOrEmpty(matchConfig.RemoteLogURL))
         {
             var pauseEvent = new MatchPausedLiveEvent
@@ -320,7 +312,6 @@ public partial class MatchZy
             autoPauseReason = $"{teamWithIssue} team has only {playerCount}/{minPlayers} players";
             autoPauseReasonArgs = new object[] { teamWithIssue, playerCount, minPlayers };
 
-            // Reset unpause data
             unpauseData["ct"] = false;
             unpauseData["t"] = false;
             unpauseData["pauseTeam"] = "AUTO";
@@ -328,7 +319,6 @@ public partial class MatchZy
             PrintLocalizedToAll("matchzy.pausemsg.autopaused", teamWithIssue, playerCount, minPlayers);
             PrintLocalizedToAll("matchzy.pausemsg.autoresumehint", minPlayers);
 
-            // Send webhook for live scorebot
             if (!string.IsNullOrEmpty(matchConfig.RemoteLogURL))
             {
                 var pauseEvent = new MatchPausedLiveEvent
@@ -373,14 +363,12 @@ public partial class MatchZy
                     isAutoPaused = false;
                     autoPauseReason = null;
 
-                    // Reset unpause data
                     unpauseData["ct"] = false;
                     unpauseData["t"] = false;
                     unpauseData["pauseTeam"] = "";
 
                     PrintLocalizedToAll("matchzy.pausemsg.autoresumed");
 
-                    // Send webhook for live scorebot
                     if (!string.IsNullOrEmpty(matchConfig.RemoteLogURL))
                     {
                         var unpauseEvent = new MatchUnpausedLiveEvent
@@ -459,16 +447,13 @@ public partial class MatchZy
             teamName = player.Team == CsTeam.CounterTerrorist ? "Counter-Terrorists" : "Terrorists";
         }
 
-        // Mark this team as ready to unpause
         unpauseData[teamKey] = true;
 
-        // Check if both teams are ready to unpause
         bool ctReady = (bool)unpauseData["ct"];
         bool tReady = (bool)unpauseData["t"];
 
         if (ctReady && tReady)
         {
-            // Both teams ready, unpause the match
             Server.ExecuteCommand("mp_unpause_match");
             CancelTechPauseTimer();
             isPaused = false;
@@ -477,12 +462,10 @@ public partial class MatchZy
 
             PrintLocalizedToAll("matchzy.pausemsg.unpausedbothready");
 
-            // Reset unpause data
             unpauseData["ct"] = false;
             unpauseData["t"] = false;
             unpauseData["pauseTeam"] = "";
 
-            // Send webhook for live scorebot
             if (!string.IsNullOrEmpty(matchConfig.RemoteLogURL))
             {
                 var unpauseEvent = new MatchUnpausedLiveEvent
@@ -498,7 +481,6 @@ public partial class MatchZy
         }
         else
         {
-            // Waiting for other team
             string waitingFor = ctReady ? "Terrorists" : "Counter-Terrorists";
             PrintLocalizedToAll("matchzy.pausemsg.teamreadytounpause", teamName, waitingFor);
             return false;
@@ -526,14 +508,12 @@ public partial class MatchZy
             return;
         }
 
-        // Kill existing timer if any
         autoPauseCheckTimer?.Kill();
         autoPausePeakHumans = 0;
         // Sample now: the first timer tick is 10s away, and a player who drops before it would
         // otherwise leave the peak below a full match.
         IsAutoPauseActive();
 
-        // Check every 10 seconds for player count changes
         autoPauseCheckTimer = AddTimer(
             10.0f,
             () =>
@@ -580,7 +560,6 @@ public partial class MatchZy
 
         lastTechPauseDuration = 0;
 
-        // Reset auto-pause state
         isAutoPaused = false;
         autoPauseReason = null;
         autoPauseShortAccepted = false;

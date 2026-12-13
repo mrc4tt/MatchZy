@@ -55,7 +55,7 @@ namespace MatchZy
                 // While a .bot is being added the quota can briefly count one bot too many; that
                 // trim used to land on SourceTV (team 0) and now, with team 0 skipped, it would
                 // kick the practice bot just placed. So in practice the quota kicks nobody.
-                if (isPractice)
+                if (isPractice && isSpawningBot)
                 {
                     hook.SetReturn(false);
                     return HookResult.Stop;

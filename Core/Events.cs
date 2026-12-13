@@ -213,6 +213,10 @@ public class MatchZyRoundEndedEvent : MatchZyTimedRoundEvent
     [JsonPropertyName("team2")]
     public required MatchZyStatsTeam StatsTeam2 { get; init; }
 
+    // "a" / "b", empty when no bomb was planted this round.
+    [JsonPropertyName("bomb_site")]
+    public string BombSite { get; init; } = "";
+
     public MatchZyRoundEndedEvent()
         : base("round_end") { }
 }

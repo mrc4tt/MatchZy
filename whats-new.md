@@ -2,6 +2,33 @@
 
 A short summary of each release. The [full changelog](changelog.md) has the details and background for every change.
 
+## 1.0.33 <small>December 13, 2026</small>
+
+- **New:** `matchzy_practice_lineups_visible_to_all` (default `true`): every player can browse and load other players' saved lineups in practice (`.nades` -> "Other players", or `.loadnade <name>`). Only the owner can change or delete them.
+- **New:** `.copynade <name>` copies another player's lineup into your own, so it gets a `.shownades` mark and can be changed.
+- **New:** `.movebot` (your nearest bot comes to you), `.swapbot` (change places with it) and `.botaim` (a bot on the floor you aim at).
+- **New:** `.repeat <seconds> <command>` runs a throw command again and again (`.repeat 5 .throw`); `.stoprepeat` ends it. `.forward` is the opposite of `.back`.
+- **New:** `.countdown [seconds]`: a countdown from the round time that starts when you move.
+- **New:** `matchzy_friendly_flash_min_duration_seconds` (default `0`): shortest blind time for a team flash to count in `friendlies_flashed`.
+- **New:** `round_end` event carries `bomb_site` (`"a"` / `"b"`, empty without a plant).
+- **Changed:** The spawn smoke timer (`.smoketimer`) is off by default: no "Smoke thrown / popped" chat lines unless you turn it on.
+- **Changed:** Lineup marks no longer show a floating grenade where a lineup lands: new `matchzy_practice_landing_marks` (default `false`) brings it back.
+- **Changed:** A loaded lineup no longer draws the orange flight path line: new `matchzy_practice_lineup_flight_path` (default `false`) brings it back.
+- **Changed:** A throw of a loaded lineup no longer prints "on target" / "missed" in chat or shows a score: new `matchzy_practice_throw_verdict` (default `false`) brings it back.
+- **Changed:** Lineup marks no longer draw a square on the floor under a throw spot: new `matchzy_practice_lineup_floor_squares` (default `false`) brings it back.
+- **Changed:** `.replay` and `.strat` bots start with the recorded pistol and primary instead of getting them in the middle of the replay.
+- **Changed:** `.strat` removes its bots once the last role has finished; before, they stood there until `.strat stop`.
+- **Changed:** `.showspawns` boxes are there the moment practice starts, CT spawns are a deeper blue, and `.spawn` / E on a box put you on the floor instead of in the air above it.
+- **Changed:** A killed practice bot no longer leaves its guns and grenades on the floor.
+- **Fixed:** `.sleep` from practice mode left grenades, infinite ammo and `sv_cheats` on.
+- **Fixed:** Ready and coach scoreboard tags showed double brackets (`[[READY]]`).
+- **Fixed:** `.showspawns` boxes and `.shownades` markers were gone after `.rs` / `.rr` in practice.
+- **Fixed:** `.showspawns` no longer names a spawn that is behind the wall you are looking at.
+- **Fixed:** `.botgun` left the bot with empty hands and the new gun on its back.
+- **Fixed:** Practice no longer fills the server console with "No valid positions in history for BacktrackPlayer" reports when you shoot a bot.
+- **Fixed:** `.showspawns` boxes and numbers hung in the air at spawn points above a sloped floor (T spawn on de_dust2).
+- **Fixed:** `matchzy_stats_players` and the stats CSV were 1 or 2 kills short for a player who left the server before the last round of a map ended. Stats are now also written when a player leaves during a live map.
+
 ## 1.0.32 <small>December 9, 2026</small>
 
 !!! warning "Action needed"
@@ -69,11 +96,11 @@ A short summary of each release. The [full changelog](changelog.md) has the deta
 - **Fixed:** A player who reconnects during the knife round or side selection is moved to their team's side.
 - **Fixed:** `get5_status` reports `post_game`, not `live`, from the end of a series until the match is reset.
 
-## 1.0.28 <small>November 23, 2026</small>
-
-- **Removed:** Inspect (F) no longer starts the grenade follow camera in practice; use `.follownade` to pick lineup spots, every throw or off.
-
 ## Older releases
+
+??? note "1.0.28 - November 23, 2026"
+
+    - **Removed:** Inspect (F) no longer starts the grenade follow camera in practice; use `.follownade` to pick lineup spots, every throw or off.
 
 ??? note "1.0.27 - November 22, 2026"
 

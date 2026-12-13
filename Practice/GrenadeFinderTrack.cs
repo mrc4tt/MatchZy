@@ -323,6 +323,7 @@ namespace MatchZy
                     { "Angles", angles },
                     { "Desc", string.Format(CultureInfo.InvariantCulture, "Grenade Finder: {0}, lands at {1:0} {2:0} {3:0}", FinderKindName(plan.Kind), landed.X, landed.Y, landed.Z) },
                     { "Map", map },
+                    { "Owner", player.PlayerName },
                     { "Type", GetNadeType(plan.Type switch
                         {
                             "he" => "weapon_hegrenade", "flash" => "weapon_flashbang", "molotov" => "weapon_molotov",

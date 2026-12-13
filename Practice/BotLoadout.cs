@@ -204,25 +204,67 @@ namespace MatchZy
         }
 
         // Replace the gun in the weapon's slot (a pistol replaces the pistol, anything else the
-        // primary), then switch to it. The old one is removed with entity-IO Kill, never Remove().
+        // primary), then draw it. The old one is removed with entity-IO Kill, never Remove(). The
+        // engine runs that Kill later in the frame, so a give in the same frame still found the
+        // slot taken: the new gun fell to the floor, the bot picked it up a moment later and kept
+        // it on its back with empty hands. The give waits until the slot is free.
         private void GiveBotGun(CCSPlayerController bot, string weapon)
         {
             var services = bot.PlayerPawn.Value?.WeaponServices;
-            if (services == null)
+            if (services == null || !bot.UserId.HasValue)
                 return;
-            bool pistol = BotPistols.Contains(weapon);
-            var slotSet = pistol ? BotPistols : BotPrimaries;
+            var slotSet = BotPistols.Contains(weapon) ? BotPistols : BotPrimaries;
             var held = new List<string>();
             foreach (var h in services.MyWeapons)
             {
                 var w = h.Value;
-                if (w != null && w.IsValid && slotSet.Contains(w.DesignerName))
+                if (w != null && w.IsValid && w.DesignerName != weapon && slotSet.Contains(w.DesignerName))
                     held.Add(w.DesignerName);
             }
+            bool replaced = false;
             foreach (var name in held.Distinct())
-                RemoveWeaponByName(bot, name);
-            bot.GiveNamedItem(weapon);
-            bot.ExecuteClientCommandFromServer(pistol ? "slot2" : "slot1");
+                replaced |= RemoveWeaponByName(bot, name);
+            if (!replaced)
+            {
+                GiveAndDrawBotGun(bot, weapon);
+                return;
+            }
+            int uid = bot.UserId.Value;
+            Server.NextFrame(() => GiveBotGunWhenSlotFree(uid, weapon, BotGunGiveTries));
+        }
+
+        private const int BotGunGiveTries = 4;
+
+        private void GiveBotGunWhenSlotFree(int uid, string weapon, int triesLeft)
+        {
+            if (!isPractice)
+                return;
+            var bot = Utilities.GetPlayerFromUserid(uid);
+            var services = bot?.PlayerPawn.Value?.WeaponServices;
+            if (!IsPlayerValid(bot) || !bot!.IsBot || !bot.PawnIsAlive || services == null)
+                return;
+            // A newer .botgun for this bot replaced this one in the meantime.
+            if (botGunOverrides.TryGetValue(uid, out var wanted) && wanted != weapon)
+                return;
+            var slotSet = BotPistols.Contains(weapon) ? BotPistols : BotPrimaries;
+            bool taken = services.MyWeapons.Any(h => h.Value != null && h.Value.IsValid && h.Value.DesignerName != weapon && slotSet.Contains(h.Value.DesignerName));
+            if (taken && triesLeft > 0)
+            {
+                Server.NextFrame(() => GiveBotGunWhenSlotFree(uid, weapon, triesLeft - 1));
+                return;
+            }
+            GiveAndDrawBotGun(bot, weapon);
+        }
+
+        private static void GiveAndDrawBotGun(CCSPlayerController bot, string weapon)
+        {
+            var pawn = bot.PlayerPawn.Value;
+            if (pawn == null)
+                return;
+            if (!BotOwnsWeapon(pawn, weapon))
+                bot.GiveNamedItem(weapon);
+            if (!SwitchWeaponNative(bot, weapon))
+                EquipWeaponByName(bot, weapon);
         }
 
         // Respawn: put the bot's armor and gun back once the engine has handed out the defaults.

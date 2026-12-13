@@ -19,7 +19,13 @@ namespace MatchZy
             pendingRestoreFileName = "";
             isSleep = true;
 
-            // Reset player settings before leaving practice
+            // From practice mode or a dry run: undo what prac.cfg set and no other cfg resets
+            // (infinite ammo, default grenades, cheats, frozen bots). With a sleep.cfg on the
+            // server this was skipped, so players kept their grenades and infinite ammo in sleep
+            // mode. Queued before sleep.cfg, so the cfg has the last word.
+            if (isPractice || isDryRun)
+                EndPracticeMode();
+
             ResetAllPlayerPracticeSettings(enteringPractice: false);
             CleanupAllCollisionTimers();
 
@@ -32,7 +38,6 @@ namespace MatchZy
             isSideSelectionPhase = false;
             isMatchLive = false;
 
-            // Kill ready status hint timer
             readyStatusHintTimer?.Kill();
             readyStatusHintTimer = null;
 
@@ -40,12 +45,10 @@ namespace MatchZy
 
             if (File.Exists(Path.Join(Server.GameDirectory + "/csgo/cfg", sleepCfgPath)))
             {
-                //Log($"Starting Sleep Mode! Executing Sleep CFG from {sleepCfgPath}");
                 ExecModeCfg(sleepCfgPath);
             }
             else
             {
-                //Log($"Starting Sleep Mode! Sleep CFG not found in {absolutePath}, using default CFG!");
                 CleanupAllCollisionTimers();
                 ExecUnpracCommands();
                 Server.ExecuteCommand("""exec gamemode_competitive.cfg;""");
@@ -67,7 +70,6 @@ namespace MatchZy
 
             if (matchStarted)
             {
-                // ReplyToUserCommand(player, "Sleep Mode cannot be started when a match has been started!");
                 ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.sleep.sleepwhenmatchstared"));
                 return;
             }

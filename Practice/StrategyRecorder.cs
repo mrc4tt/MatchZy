@@ -638,6 +638,25 @@ namespace MatchZy
             StopStratPlayback();
         }
 
+        // A role's bot stays where its path ends while the other roles are still running, so no
+        // bot disappears in the middle of the strategy. Once the last one is done they all go:
+        // they used to stand there until .strat stop. Not while a slot is being recorded against
+        // them; that recording removes them when it ends.
+        private void EndStratPlaybackWhenAllDone()
+        {
+            if (stratPlaybackPending || stratPlaybackBots.Count == 0 || activeSlotRecording != null)
+                return;
+            foreach (int uid in stratPlaybackBots)
+            {
+                if (IsBotReplayingPath(uid))
+                    return;
+            }
+            var owner = PlayerFromSteamId(stratPlaybackOwner);
+            StopStratPlayback();
+            if (IsHumanPlayerValid(owner))
+                PrintToPlayerChat(owner!, Localizer.ForPlayer(owner, "matchzy.st.stopped"));
+        }
+
         private void StopStratPlayback()
         {
             stratGeneration++;

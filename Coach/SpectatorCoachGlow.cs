@@ -167,10 +167,11 @@ public partial class MatchZy
     {
         if (_specCoachGlows.Count == 0)
             return;
+        if (!_specCoachGlowTxReady)
+            ResolveSpectatorCoachGlowsForTransmit();
         var transmit = info.TransmitEntities;
-        foreach (var g in _specCoachGlows.Values)
+        foreach (var g in _specCoachGlowTx)
         {
-            var glow = new CHandle<CBaseModelEntity>(g.GlowRaw).Value;
             if (coachSide != CsTeam.None && g.Team == (byte)coachSide && g.PawnIndex != observed)
             {
                 // Coach of this side: force the teammate's pawn and both props in, also when they
@@ -178,23 +179,68 @@ public partial class MatchZy
                 // The whole parent chain (glow -> relay -> pawn) goes in together, and only
                 // entities resolved valid right now (adding a freed index is the WriteEnterPVS
                 // crash class).
-                var relayIn = new CHandle<CBaseModelEntity>(g.RelayRaw).Value;
-                var pawnIn = Utilities.GetEntityFromIndex<CCSPlayerPawn>((int)g.PawnIndex);
-                if (glow != null && glow.IsValid && relayIn != null && relayIn.IsValid
-                    && pawnIn != null && pawnIn.IsValid && pawnIn.LifeState == (byte)LifeState_t.LIFE_ALIVE
-                    && pawnIn.TeamNum == g.Team)
+                if (g.Glow != null && g.Relay != null && g.Pawn != null)
                 {
-                    transmit.Add(pawnIn);
-                    transmit.Add(relayIn);
-                    transmit.Add(glow);
+                    transmit.Add(g.Pawn);
+                    transmit.Add(g.Relay);
+                    transmit.Add(g.Glow);
                 }
                 continue;
             }
-            if (glow != null && glow.IsValid)
-                transmit.Remove(glow);
-            var relay = new CHandle<CBaseModelEntity>(g.RelayRaw).Value;
-            if (relay != null && relay.IsValid)
-                transmit.Remove(relay);
+            if (g.Glow != null)
+                transmit.Remove(g.Glow);
+            if (g.Relay != null)
+                transmit.Remove(g.Relay);
         }
+    }
+
+    // One glow as resolved for the current CheckTransmit call: an entity that is not valid right
+    // now (for the pawn: not alive on the glow's team either) is null.
+    private readonly struct SpecCoachGlowTx
+    {
+        public readonly uint PawnIndex;
+        public readonly byte Team;
+        public readonly CBaseModelEntity? Glow;
+        public readonly CBaseModelEntity? Relay;
+        public readonly CCSPlayerPawn? Pawn;
+
+        public SpecCoachGlowTx(uint pawnIndex, byte team, CBaseModelEntity? glow, CBaseModelEntity? relay, CCSPlayerPawn? pawn)
+        {
+            PawnIndex = pawnIndex;
+            Team = team;
+            Glow = glow;
+            Relay = relay;
+            Pawn = pawn;
+        }
+    }
+
+    private readonly List<SpecCoachGlowTx> _specCoachGlowTx = new();
+    private bool _specCoachGlowTxReady;
+
+    // The handles were resolved and validated again for every receiver, every tick: with five
+    // glows and twelve clients some 240 entity wrappers a tick. Entities do not change inside one
+    // CheckTransmit call, so they are resolved once per call and never kept for the next one.
+    private void ResolveSpectatorCoachGlowsForTransmit()
+    {
+        _specCoachGlowTx.Clear();
+        bool coaches = _spectatorCoaches.Count > 0;
+        foreach (var g in _specCoachGlows.Values)
+        {
+            var glow = new CHandle<CBaseModelEntity>(g.GlowRaw).Value;
+            if (glow != null && !glow.IsValid)
+                glow = null;
+            var relay = new CHandle<CBaseModelEntity>(g.RelayRaw).Value;
+            if (relay != null && !relay.IsValid)
+                relay = null;
+            CCSPlayerPawn? pawn = null;
+            if (coaches && glow != null && relay != null)
+            {
+                pawn = Utilities.GetEntityFromIndex<CCSPlayerPawn>((int)g.PawnIndex);
+                if (pawn != null && (!pawn.IsValid || pawn.LifeState != (byte)LifeState_t.LIFE_ALIVE || pawn.TeamNum != g.Team))
+                    pawn = null;
+            }
+            _specCoachGlowTx.Add(new SpecCoachGlowTx(g.PawnIndex, g.Team, glow, relay, pawn));
+        }
+        _specCoachGlowTxReady = true;
     }
 }

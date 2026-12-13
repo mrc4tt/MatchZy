@@ -29,11 +29,6 @@ namespace MatchZy
             vetoCaptains["team1"] = GetTeamCaptain("team1");
             vetoCaptains["team2"] = GetTeamCaptain("team2");
             // Todo: Implement pauseOnVeto CVAR
-            // if (pauseOnVeto) {
-            //     Server.ExecuteCommand("mp_pause_match");
-            //     isPaused = true;
-            //     unpauseData["pauseTeam"] = "Admin";
-            // }
             Server.ExecuteCommand("mp_warmup_end");
             Server.ExecuteCommand("mp_pause_match");
             isPaused = true;
@@ -507,12 +502,7 @@ namespace MatchZy
             if (IsMapReloadRequiredForGameMode() || mapReloadRequired || !IsSameMap(mapToPlay, currentMapName))
             {
                 SetCorrectGameMode();
-                //float delay = 7.0f;
                 mapChangePending = true;
-                // Todo: Implement displayGotvVeto cvar
-                // if (displayGotvVeto) {
-                //     delay += GetTvDelay();
-                // }
                 string nextMap = matchConfig.Maplist[matchConfig.CurrentMapNumber];
                 Console.WriteLine("Changing map to: " + nextMap);
                 ChangeMap(nextMap, 10);

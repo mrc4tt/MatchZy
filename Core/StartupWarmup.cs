@@ -50,6 +50,42 @@ namespace MatchZy
             nameof(MarkReadyPhaseStarted),
             nameof(SendReadyStatusHintMessage),
             nameof(ClearRoundHistory),
+            // The rest of the first live round. Its round_start also starts the demo and takes
+            // the stats snapshot for the backup; the first hit, kill and round_end ran cold in
+            // the middle of play (round_end builds every player's stats and the damage report in
+            // one frame).
+            nameof(EventRoundStartHandler),
+            nameof(RespawnDeadMatchPlayersInFreeze),
+            nameof(CaptureAdvancedStatsSnapshot),
+            nameof(AddSideScoresToBackup),
+            nameof(EngineRoundBackupCandidates),
+            nameof(ResetLiveRoundKillCounters),
+            nameof(ClearLiveRoundPlayStart),
+            nameof(TryStartPendingDemo),
+            nameof(StartDemoRecording),
+            nameof(IsCstvClientPresent),
+            nameof(EngineDemoDirs),
+            nameof(ToAsciiFileName),
+            nameof(UpdatePlayerDamageInfo),
+            nameof(OnAdvancedStatsPlayerHurt),
+            nameof(OnAdvancedStatsPlayerDeath),
+            nameof(CheckClutchSituation),
+            nameof(IsGoingLiveRestartPending),
+            nameof(EventPlayerDeathPreHandler),
+            nameof(CountAlivePlayers),
+            nameof(HandlePostRoundEndEvent),
+            nameof(GetPlayerStatsDict),
+            nameof(ShowDamageInfo),
+            nameof(OnAdvancedStatsRoundEnd),
+            nameof(CountSideScore),
+            nameof(BuildStatsTeam),
+            nameof(SendRoundStatsEvent),
+            nameof(PublishPostRoundPhaseEvents),
+            nameof(IsTeamSwapRequired),
+            nameof(IsOvertimeStartingNext),
+            nameof(PublishEvent),
+            nameof(EnqueueEvent),
+            nameof(HandleMatchEnd),
         };
 
         private const BindingFlags AllDeclaredMethods = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
@@ -138,6 +174,13 @@ namespace MatchZy
                     JsonSerializer.Serialize(new List<ScoreboardSnapshot> { new ScoreboardSnapshot() });
                     JsonSerializer.Serialize(new Dictionary<string, string> { { "warmup", "" } }, BackupJsonOptions);
                     JsonSerializer.Deserialize<Dictionary<string, string>>("{\"warmup\":\"\"}");
+                    // The stats snapshot every live round_start puts in the backup.
+                    JsonSerializer.Serialize(new AdvancedStatsSnapshot
+                    {
+                        Players = new Dictionary<ulong, AdvancedPlayerStats> { { 0UL, new AdvancedPlayerStats() } },
+                    });
+                    // Regex construction and its first match, used for the demo file name.
+                    ToAsciiFileName("warm up");
 
                     // Prepare managed rethrow entry points without invoking them. Native
                     // signature resolution and entity creation must remain on the game thread.

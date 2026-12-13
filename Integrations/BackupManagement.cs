@@ -174,7 +174,6 @@ namespace MatchZy
                 return;
             }
 
-            // Check game phase restrictions
             if (IsHalfTimePhase())
             {
                 ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.backup.stopduringhalftime"));
@@ -196,7 +195,6 @@ namespace MatchZy
                 return;
             }
 
-            // Check cooldown per player
             if (stopCommandCooldowns.TryGetValue(player.SteamID, out DateTime lastUse))
             {
                 var timeElapsed = (DateTime.Now - lastUse).TotalSeconds;
@@ -207,28 +205,23 @@ namespace MatchZy
                 }
             }
 
-            // Check if vote has timed out
             if (stopVoteStartTime != DateTime.MinValue)
             {
                 var voteAge = (DateTime.Now - stopVoteStartTime).TotalSeconds;
                 if (voteAge > STOP_VOTE_TIMEOUT_SECONDS)
                 {
-                    // Reset expired vote
                     ResetStopData();
                     PrintLocalizedToAll("matchzy.backup.voteexpired");
                 }
             }
 
-            // Validate player team
             if (player.TeamNum != 2 && player.TeamNum != 3)
             {
                 return;
             }
 
-            // Update cooldown
             stopCommandCooldowns[player.SteamID] = DateTime.Now;
 
-            // Determine team info
             string stopTeamKey = "";
             string stopTeamName = "";
             string remainingStopTeam = "";
@@ -246,32 +239,26 @@ namespace MatchZy
                 remainingStopTeam = reverseTeamSides["TERRORIST"].teamName;
             }
 
-            // Check if this team already voted
             if (stopData[stopTeamKey])
             {
                 ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.backupmsg.alreadyvoted", stopTeamName, remainingStopTeam));
                 return;
             }
 
-            // Start vote timer if this is the first vote
             if (stopVoteStartTime == DateTime.MinValue)
             {
                 stopVoteStartTime = DateTime.Now;
             }
 
-            // Register vote
             stopData[stopTeamKey] = true;
 
-            // Check if both teams have voted
             if (stopData["t"] && stopData["ct"])
             {
-                // Both teams agreed - restore round
                 if (!string.IsNullOrEmpty(lastMatchZyBackupFileName))
                 {
                     PrintLocalizedToAll("matchzy.backup.teamsagreed");
                     RestoreRoundBackup(player, lastMatchZyBackupFileName);
 
-                    // Reset stop data after restore
                     AddTimer(0.5f, () => ResetStopData());
                 }
                 else
@@ -283,7 +270,6 @@ namespace MatchZy
             }
             else
             {
-                // One team voted, waiting for other
                 int remainingSeconds = STOP_VOTE_TIMEOUT_SECONDS - (int)(DateTime.Now - stopVoteStartTime).TotalSeconds;
 
                 PrintLocalizedToAll("matchzy.restore.teamwantstorestore", stopTeamName, remainingStopTeam);
@@ -291,7 +277,6 @@ namespace MatchZy
             }
         }
 
-        // Add this helper method to reset stop data
         private void ResetStopData()
         {
             stopData["t"] = false;
@@ -347,7 +332,6 @@ namespace MatchZy
                 return;
             }
 
-            // Get current round number
             var gameRules = GetGameRules();
             if (gameRules == null)
             {
@@ -359,7 +343,6 @@ namespace MatchZy
             string round = currentRound.ToString("D2");
             string currentRoundBackup = $"matchzy_{liveMatchId}_{matchConfig.CurrentMapNumber}_round{round}.json";
 
-            // Check if backup exists
             string backupPath = Path.Combine(Server.GameDirectory, "csgo", "MatchZyDataBackup", currentRoundBackup);
 
             if (!File.Exists(backupPath))
@@ -369,7 +352,6 @@ namespace MatchZy
                 return;
             }
 
-            // Announce and restore
             PrintLocalizedToAll("matchzy.backup.restartinground", currentRound);
             RestoreRoundBackup(player, currentRoundBackup);
         }
@@ -473,7 +455,6 @@ namespace MatchZy
                 return input;
             }
 
-            // Find the index of ".json" in the input
             int jsonIndex = input.IndexOf(".json", StringComparison.OrdinalIgnoreCase);
             if (jsonIndex != -1)
             {
@@ -543,8 +524,6 @@ namespace MatchZy
             }
             bool liveSetupRequired = false;
 
-            // Server.ExecuteCommand($"mp_backup_restore_load_file {fileName}");
-
             Dictionary<string, string> backupData = new();
             try
             {
@@ -558,7 +537,6 @@ namespace MatchZy
                     }
                     else
                     {
-                        // Handle the case where the JSON content is empty or null
                         backupData = new();
                     }
                 }
@@ -660,7 +638,6 @@ namespace MatchZy
                         reverseTeamSides["CT"] = matchzyTeam1;
                         teamSides[matchzyTeam2] = "TERRORIST";
                         reverseTeamSides["TERRORIST"] = matchzyTeam2;
-                        // SwapSidesInTeamData(false);
                     }
                     else if (team1Side == "TERRORIST")
                     {
@@ -668,7 +645,6 @@ namespace MatchZy
                         reverseTeamSides["TERRORIST"] = matchzyTeam1;
                         teamSides[matchzyTeam2] = "CT";
                         reverseTeamSides["CT"] = matchzyTeam2;
-                        // SwapSidesInTeamData(false);
                     }
                 }
                 if (backupData.TryGetValue("map_name", out var map_name))
@@ -1996,7 +1972,6 @@ namespace MatchZy
                 return;
             }
 
-            // Show current match context
             (int t1score, int t2score) = GetTeamsScore();
             int currentRound = t1score + t2score;
             ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.backupmsg.menucurrent", currentRound, matchzyTeam1.teamName, t1score, t2score, matchzyTeam2.teamName));
@@ -2016,7 +1991,6 @@ namespace MatchZy
 
                 int roundNum = int.Parse(roundMatch.Groups[1].Value);
 
-                // Parse backup JSON directly for better reliability
                 var backupData = ParseBackupFile(backupPath);
                 if (backupData == null)
                     continue;
@@ -2027,13 +2001,11 @@ namespace MatchZy
                 string score2 = backupData.GetValueOrDefault("team2_score", "0");
                 string timestamp = backupData.GetValueOrDefault("timestamp", "");
 
-                // Fallback to CT/T if team names are empty or default
                 if (string.IsNullOrWhiteSpace(team1) || team1 == "team1")
                     team1 = "CT";
                 if (string.IsNullOrWhiteSpace(team2) || team2 == "team2")
                     team2 = "T";
 
-                // Determine which half
                 int totalScore = int.Parse(score1) + int.Parse(score2);
                 int maxRounds = ConVar.Find("mp_maxrounds")?.GetPrimitiveValue<int>() ?? 24;
                 int halfRounds = maxRounds / 2;
@@ -2044,7 +2016,6 @@ namespace MatchZy
                     : "matchzy.backupmsg.halfovertime"
                 );
 
-                // Time ago
                 string timeAgo = "";
                 if (DateTime.TryParse(timestamp, out DateTime backupTime))
                 {
@@ -2147,7 +2118,6 @@ namespace MatchZy
             return Localizer.ForPlayer(player, "matchzy.backupmsg.daysago", (int)diff.TotalDays);
         }
 
-        // Add this helper method to parse backup files directly
         private Dictionary<string, string>? ParseBackupFile(string filePath)
         {
             if (!File.Exists(filePath))
@@ -2205,7 +2175,6 @@ namespace MatchZy
                 return; // FIX: Add return here
             }
 
-            // Header
             reply(Localizer.ForPlayer(player, "matchzy.backupmsg.listheader", matchId, backups.Count));
 
             int index = 1;
@@ -2225,7 +2194,6 @@ namespace MatchZy
 
                 if (!string.IsNullOrEmpty(backupInfo))
                 {
-                    // Parse the space-separated info
                     var parts = backupInfo.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
                     if (parts.Length >= 7)
@@ -2247,13 +2215,11 @@ namespace MatchZy
                     }
                     else
                     {
-                        // Fallback if format is unexpected
                         reply($"#{index} | {backupInfo}");
                     }
                 }
                 else
                 {
-                    // If GetBackupInfo failed, show just the filename
                     reply($"#{index} | {Path.GetFileName(backup)}");
                 }
 

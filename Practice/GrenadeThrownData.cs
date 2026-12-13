@@ -127,7 +127,6 @@ public class GrenadeThrownData
 
     private void ThrowInternal(CCSPlayerController player, (int R, int G, int B)? smokeColor)
     {
-        // Validate player before accessing any properties
         if (player == null || !player.IsValid || player.Connected != PlayerConnectedState.Connected || !player.PlayerPawn.IsValid || player.PlayerPawn.Value == null)
             return;
 

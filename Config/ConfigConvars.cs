@@ -13,11 +13,17 @@ namespace MatchZy
         public FakeConVar<bool> practiceAimLock = new("matchzy_practice_aim_lock", "Practice lineups: with the pin pulled on the spot of a loaded lineup, an aim that is within one degree of the saved aim is put back on it exactly, so a small nudge of the mouse does not spoil the throw. Default: true", true);
         public FakeConVar<bool> practiceAimRings = new("matchzy_practice_aim_rings", "Practice lineups: a player standing on a saved lineup spot sees a ring for each lineup thrown from there, where it is aimed (red, green when the crosshair is in it). Only that player sees them. Default: true", true);
         public FakeConVar<bool> practiceAutoShowLineups = new("matchzy_practice_autoshow_lineups", "Practice lineups: show a player's saved lineup marks as soon as they are in practice mode, without .shownades. Default: false", false);
+        public FakeConVar<bool> practiceLineupsVisibleToAll = new("matchzy_practice_lineups_visible_to_all", "Practice lineups: every player can browse and load the lineups other players saved on the map (.nades -> Other players, .loadnade <name>). Only the owner can change or delete them. Default: true", true);
+        public FakeConVar<bool> practiceLandingMarks = new("matchzy_practice_landing_marks", "Practice lineups: .shownades also shows a floating grenade where each saved lineup lands, and a loaded lineup a square where it lands. Default: false", false);
+        public FakeConVar<bool> practiceLineupFloorSquares = new("matchzy_practice_lineup_floor_squares", "Practice lineups: .shownades draws a square on the floor under each throw spot mark. Default: false", false);
+        public FakeConVar<bool> practiceThrowVerdict = new("matchzy_practice_throw_verdict", "Practice lineups: after a throw of a loaded lineup, say in chat how far from the saved landing it came down and show the score over the landing spot. Default: false", false);
+        public FakeConVar<bool> practiceLineupFlightPath = new("matchzy_practice_lineup_flight_path", "Practice lineups: a loaded lineup draws the calculated flight path of its grenade as an orange line. Default: false", false);
         public FakeConVar<bool> practiceFinderEnabled = new("matchzy_practice_finder_enabled", "Practice lineups: allow .draw and .find (draw a landing box, let the server work out lineups that land in it). Default: true", true);
         public FakeConVar<bool> practiceDebugLog = new("matchzy_practice_debug_log", "Practice lineups: write a debug log of throws, verdicts and searches to <plugin>/calib/finder.log. For fault finding only. Default: false", false);
 
         public FakeConVar<bool> cstvKickGuard = new("matchzy_cstv_kick_guard", "Keep the bot quota from kicking the CSTV client: when CS2 trims bots (a lowered bot_quota, bot_quota_mode fill and a player joining a team) it kicks SourceTV first, which stops GOTV and splits the demo. Needs the KickBotFromTeam gamedata signature. Default: true", true);
         public FakeConVar<bool> demoLiveOnly = new("matchzy_demo_live_only", "Only live maps (match, scrim, hill) are recorded: MatchZy sets tv_autorecord 0 and stops any GOTV recording that runs outside a live map (CS2's tv_autorecord records every map from load, also practice and an idle server for hours). MatchZy's own match demos are not affected. false = tv_autorecord is left as the server sets it. Default: false", false);
+        public FakeConVar<float> friendlyFlashMinDuration = new("matchzy_friendly_flash_min_duration_seconds", "Shortest blind time, in seconds, for a flashed teammate to count in friendlies_flashed. 0 counts every team flash. Default: 0", 0f);
         public FakeConVar<bool> statsIncludeBots = new("matchzy_stats_include_bots", "Whether bots on CT/T get player stats (database, CSV and stats events). Bots have no SteamID, so each is recorded under a stable id of 90000000000000000 plus a hash of its name. Default: false", false);
 
         public FakeConVar<string> remoteBackupContentType = new("matchzy_remote_backup_content_type", "Content-Type of the round backups sent to matchzy_remote_backup_url. \"application/json\" or \"application/octet-stream\" (what G5API accepts); the body is the same JSON either way. Default: application/json", "application/json");
@@ -295,11 +301,7 @@ namespace MatchZy
                 {
                     demoPath = "";
                 }
-                else if (path[0] == '/' || path[0] == '.' || path[^1] != '/' || path.Contains("//"))
-                {
-                    // Log($"matchzy_demo_path must end with a slash and must not start with a slash or dot. It will be reset to an empty string! Current value: {demoPath}");
-                }
-                else
+                else if (path[0] != '/' && path[0] != '.' && path[^1] == '/' && !path.Contains("//"))
                 {
                     demoPath = path;
                 }
@@ -439,8 +441,6 @@ namespace MatchZy
             args = GetColorTreatedString(args);
 
             chatPrefix = args;
-
-            // Log($"[MatchZyChatPrefix] chatPrefix: {chatPrefix}");
         }
 
         [ConsoleCommand("matchzy_admin_chat_prefix", "Chat prefix to show whenever an admin sends message using .asay <message>. Default value: [{Red}ADMIN{Default}]")]
@@ -460,8 +460,6 @@ namespace MatchZy
             args = GetColorTreatedString(args);
 
             adminChatPrefix = args;
-
-            // Log($"[MatchZyAdminChatPrefix] adminChatPrefix: {adminChatPrefix}");
         }
 
         [ConsoleCommand("matchzy_chat_messages_timer_delay", "Number of seconds of delay before sending reminder messages from MatchZy (like unready message, paused message, etc). Default: 21")]
@@ -481,7 +479,6 @@ namespace MatchZy
                     }
                     else
                     {
-                        // ReplyToUserCommand(player, $"Invalid value for matchzy_chat_messages_timer_delay. Please specify a valid non-negative number.");
                         ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.cvars.invalidvalue"));
                     }
                 }
@@ -501,7 +498,6 @@ namespace MatchZy
             if (command.ArgCount >= 2)
             {
                 string teamName = command.ArgString.Trim();
-                // Remove quotes if they exist
                 if (teamName.StartsWith("\"") && teamName.EndsWith("\""))
                 {
                     teamName = teamName.Substring(1, teamName.Length - 2);
@@ -523,7 +519,6 @@ namespace MatchZy
             if (command.ArgCount >= 2)
             {
                 string teamName = command.ArgString.Trim();
-                // Remove quotes if they exist
                 if (teamName.StartsWith("\"") && teamName.EndsWith("\""))
                 {
                     teamName = teamName.Substring(1, teamName.Length - 2);
@@ -560,7 +555,6 @@ namespace MatchZy
             }
             else
             {
-                // command.ReplyToCommand("Usage: matchzy_max_saved_last_grenades <number>");
                 ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.cc.usage", $"matchzy_max_saved_last_grenades <number>"));
             }
         }
@@ -582,7 +576,6 @@ namespace MatchZy
             }
             if (!IsValidUrl(url))
             {
-                // Log($"[MatchZyBackupUploadURL] Invalid URL: {url}. Please provide a valid URL for uploading the backup!");
                 return;
             }
 
