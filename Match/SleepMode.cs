@@ -19,6 +19,13 @@ namespace MatchZy
             pendingRestoreFileName = "";
             isSleep = true;
 
+            // From practice mode or a dry run: undo what prac.cfg set and no other cfg resets
+            // (infinite ammo, default grenades, cheats, frozen bots). With a sleep.cfg on the
+            // server this was skipped, so players kept their grenades and infinite ammo in sleep
+            // mode. Queued before sleep.cfg, so the cfg has the last word.
+            if (isPractice || isDryRun)
+                EndPracticeMode();
+
             ResetAllPlayerPracticeSettings(enteringPractice: false);
             CleanupAllCollisionTimers();
 
