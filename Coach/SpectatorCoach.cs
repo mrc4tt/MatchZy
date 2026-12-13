@@ -334,7 +334,7 @@ public partial class MatchZy
             Side = IsPlaySide(engineSide) ? engineSide : side,
         };
         ResetCoachScoreboard(player);
-        ApplyClanTag(player, $"[{team.teamName} COACH]");
+        ApplyClanTag(player, $"{team.teamName} COACH");
         if (player.InGameMoneyServices != null)
             player.InGameMoneyServices.Account = 0;
         Log($"[SpectatorCoach] {player.PlayerName} ({player.SteamID}) is now spectator coach of {team.teamName} (side {side}); moving to Spectator.");

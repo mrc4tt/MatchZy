@@ -2661,7 +2661,7 @@ namespace MatchZy
 
                 foreach (var coach in matchzyTeam1.coach)
                 {
-                    ApplyClanTag(coach, $"[{matchzyTeam1.teamName} COACH]");
+                    ApplyClanTag(coach, $"{matchzyTeam1.teamName} COACH");
                 }
             }
 
@@ -2688,7 +2688,7 @@ namespace MatchZy
 
                 foreach (var coach in matchzyTeam2.coach)
                 {
-                    ApplyClanTag(coach, $"[{matchzyTeam2.teamName} COACH]");
+                    ApplyClanTag(coach, $"{matchzyTeam2.teamName} COACH");
                 }
             }
 
@@ -3011,7 +3011,9 @@ namespace MatchZy
                 return string.Empty;
             if (readyAvailable && !matchStarted && !isPractice && !isDryRun)
             {
-                return playerReadyStatus.TryGetValue(userId, out bool isReady) && isReady ? "[READY]" : "[UNREADY]";
+                // No brackets of our own: the scoreboard puts a clan tag in [ ] itself, and a tag
+                // sent as "[READY]" was drawn as "[[READY]]".
+                return playerReadyStatus.TryGetValue(userId, out bool isReady) && isReady ? "READY" : "UNREADY";
             }
 
             return string.Empty;

@@ -265,7 +265,7 @@ public partial class MatchZy
         matchZyCoachTeam.coach.Add(player!);
         // A player who played earlier in the match keeps no stats line as coach.
         ResetCoachScoreboard(player!);
-        ApplyClanTag(player!, $"[{matchZyCoachTeam.teamName} COACH]");
+        ApplyClanTag(player!, $"{matchZyCoachTeam.teamName} COACH");
         if (player.InGameMoneyServices != null)
             player.InGameMoneyServices.Account = 0;
         Server.NextFrame(EnforceCompetitiveTeammateColors);
@@ -2282,7 +2282,7 @@ public partial class MatchZy
 
         coachTeam.coach.Add(player);
         ResetCoachScoreboard(player);
-        ApplyClanTag(player, $"[{coachTeam.teamName} COACH]");
+        ApplyClanTag(player, $"{coachTeam.teamName} COACH");
         if (player.InGameMoneyServices != null)
             player.InGameMoneyServices.Account = 0;
         Server.NextFrame(EnforceCompetitiveTeammateColors);
