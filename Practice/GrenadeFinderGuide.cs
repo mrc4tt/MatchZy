@@ -89,8 +89,14 @@ namespace MatchZy
             var path = new List<Vector3>();
             GrenadeSimLogic.TraceFn guideTrace = (Vector3 a, Vector3 b, out Vector3 hit, out Vector3 normal, out float fraction) =>
                 FinderGrenadeTrace(a, b, out hit, out normal, out fraction, pawn != null && pawn.IsValid ? pawn : null);
-            var flight = GrenadeSimLogic.Simulate(FinderLaunch(plan), guideTrace, 9f, 1, path, FinderFuseOf(plan.Type));
-            if (path.Count > 1)
+            // A saved lineup shows neither by default (matchzy_practice_lineup_flight_path,
+            // matchzy_practice_landing_marks), and then nothing is simulated. A .find result has both.
+            bool showPath = !plan.Library || practiceLineupFlightPath.Value;
+            bool showLanding = !plan.Library || practiceLandingMarks.Value;
+            var flight = showPath || showLanding
+                ? GrenadeSimLogic.Simulate(FinderLaunch(plan), guideTrace, 9f, 1, path, FinderFuseOf(plan.Type))
+                : default;
+            if (showPath && path.Count > 1)
             {
                 int step = Math.Max(1, (path.Count + GuidePathSegments - 1) / GuidePathSegments);
                 var from = path[0];
@@ -103,7 +109,7 @@ namespace MatchZy
                         break;
                 }
             }
-            if (flight.Stopped)
+            if (showLanding && flight.Stopped)
                 ents.AddRange(FloorHuggingBox(flight.Rest - new Vector3(0, 0, GrenadeSimLogic.HullHalf), 10f, GuidePathColor, pawn));
 
             // Running throws: a gate to run through (floor line, a post each side, a bar on top),
@@ -275,6 +281,10 @@ namespace MatchZy
             FinderLog(string.Format(CultureInfo.InvariantCulture,
                 "[Finder] lineup \"{0}\" throw rested ({1:0.0} {2:0.0} {3:0.0}): {4:0.0} u from the calculated landing ({5:0.0} {6:0.0} {7:0.0}), launch {8}",
                 t.Plan.Name, t.Last.X, t.Last.Y, t.Last.Z, off, t.Plan.Rest.X, t.Plan.Rest.Y, t.Plan.Rest.Z, t.Matched ? "matched" : "differed: " + t.Cause));
+            // Chat verdict and score label: off by default (matchzy_practice_throw_verdict).
+            // .train has shown its own verdict above.
+            if (!practiceThrowVerdict.Value)
+                return;
             string where = Localizer.ForPlayer(player, "matchzy.pp.track.lib.where", off, FinderScoreText(player, off, t.Ticks));
             ShowFinderScore(player, t.Last, off, t.Ticks);
             if (onTarget)

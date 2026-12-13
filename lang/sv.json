@@ -979,7 +979,6 @@
     "matchzy.gl.hint.crouch": "Huka + vänsterklick",
     "matchzy.gl.hint.unknown": "Sikta och kasta",
     "matchzy.gl.hint.more": "{0}/{1} - F: nästa",
-    "matchzy.gl.trainernotready": "Lineup-tränarens figurer och mål laddas vid nästa kartbyte (pluginet laddades mitt på den här kartan). Tills dess visas enkla markörer.",
     "matchzy.pracmisc.follownadeoff": "Granatkamera av. (.follownade igen: bara lineup-platser)",
     "matchzy.pracmisc.follownadereturn": "Hoppa för att komma tillbaka",
     "matchzy.pracmisc.follownadelineup": "Granatkamera: automatisk vid kast från en lineup-plats. Hoppa för att komma tillbaka. (.follownade igen: alla kast)",

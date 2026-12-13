@@ -979,7 +979,6 @@
     "matchzy.gl.hint.crouch": "Duk + venstreklik",
     "matchzy.gl.hint.unknown": "Sigt og kast",
     "matchzy.gl.hint.more": "{0}/{1} - F: næste",
-    "matchzy.gl.trainernotready": "Lineup-trænerens figurer og mål indlæses ved næste mapskift (pluginet blev indlæst midt på dette map). Indtil da vises simple markører.",
     "matchzy.pracmisc.follownadeoff": "Granatkamera fra. (.follownade igen: kun lineup-steder)",
     "matchzy.pracmisc.follownadereturn": "Hop for at komme tilbage",
     "matchzy.pracmisc.follownadelineup": "Granatkamera: automatisk ved kast fra et lineup-sted. Hop for at komme tilbage. (.follownade igen: alle kast)",

@@ -979,7 +979,6 @@
     "matchzy.gl.hint.crouch": "Ducken + Linksklick",
     "matchzy.gl.hint.unknown": "Zielen und werfen",
     "matchzy.gl.hint.more": "{0}/{1} - F: weiter",
-    "matchzy.gl.trainernotready": "Figuren und Ziele des Lineup-Trainers werden beim nächsten Kartenwechsel geladen (das Plugin wurde mitten auf dieser Karte geladen). Bis dahin werden einfache Markierungen gezeigt.",
     "matchzy.pracmisc.follownadeoff": "Granatenkamera aus. (.follownade erneut: nur Lineup-Punkte)",
     "matchzy.pracmisc.follownadereturn": "Springe, um zurückzukehren",
     "matchzy.pracmisc.follownadelineup": "Granatenkamera: automatisch bei Würfen von einem Lineup-Punkt. Springe, um zurückzukehren. (.follownade erneut: jeder Wurf)",

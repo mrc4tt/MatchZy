@@ -979,7 +979,6 @@
     "matchzy.gl.hint.crouch": "Crouch + Left Click",
     "matchzy.gl.hint.unknown": "Aim and throw",
     "matchzy.gl.hint.more": "{0}/{1} - F: next",
-    "matchzy.gl.trainernotready": "The lineup trainer's figures and targets load with the next map change (the plugin was loaded in the middle of this map). Until then simple markers are shown.",
     "matchzy.pracmisc.follownadeoff": "Grenade follow camera off. (.follownade again: lineup spots only)",
     "matchzy.pracmisc.follownadereturn": "Jump to come back",
     "matchzy.pracmisc.follownadelineup": "Grenade follow camera: automatic for throws from a lineup spot. Jump to come back. (.follownade again: every throw)",

@@ -6,15 +6,15 @@ using CounterStrikeSharp.API.Modules.Commands;
 
 namespace MatchZy
 {
-    // Spawn smoke timer (practice, on by default per player, .smoketimer toggles it):
+    // Spawn smoke timer (practice, off by default, .smoketimer turns it on per player):
     //   After a spawn teleport (E on a .showspawns marker, .spawn / .ctspawn / .tspawn) a clock is
     //   armed; it starts on the first movement, jump or attack input. A smoke thrown afterwards
     //   reports how long after the start it left the hand, and again when it pops (with its flight
     //   time), so a lineup can be checked against "smoke is up X s into the round".
     public partial class MatchZy
     {
-        // Players (slot) who turned the spawn smoke timer off.
-        private readonly HashSet<int> smokeTimerDisabled = new();
+        // Players (slot) who turned the spawn smoke timer on.
+        private readonly HashSet<int> smokeTimerEnabled = new();
         // Players (slot) teleported to a spawn whose clock waits for the first input.
         private readonly HashSet<int> smokeTimerArmed = new();
         // Players (slot) whose clock is running, with its start.
@@ -32,21 +32,21 @@ namespace MatchZy
             if (!RequirePractice(player) || player == null)
                 return;
             int slot = player.Slot;
-            if (smokeTimerDisabled.Remove(slot))
+            if (smokeTimerEnabled.Remove(slot))
             {
-                PrintToPlayerChat(player, Localizer.ForPlayer(player, "matchzy.px.smoketimeron"));
+                smokeTimerArmed.Remove(slot);
+                smokeTimerStart.Remove(slot);
+                PrintToPlayerChat(player, Localizer.ForPlayer(player, "matchzy.px.smoketimeroff"));
                 return;
             }
-            smokeTimerDisabled.Add(slot);
-            smokeTimerArmed.Remove(slot);
-            smokeTimerStart.Remove(slot);
-            PrintToPlayerChat(player, Localizer.ForPlayer(player, "matchzy.px.smoketimeroff"));
+            smokeTimerEnabled.Add(slot);
+            PrintToPlayerChat(player, Localizer.ForPlayer(player, "matchzy.px.smoketimeron"));
         }
 
         // Called after a spawn teleport: the clock restarts on the next input.
         private void ArmSmokeSpawnTimer(CCSPlayerController player)
         {
-            if (!isPractice || smokeTimerDisabled.Contains(player.Slot))
+            if (!isPractice || !smokeTimerEnabled.Contains(player.Slot))
                 return;
             smokeTimerStart.Remove(player.Slot);
             smokeTimerArmed.Add(player.Slot);
@@ -84,7 +84,7 @@ namespace MatchZy
         // Practice start and end (ResetPracticeExtras).
         private void ResetSmokeSpawnTimer()
         {
-            smokeTimerDisabled.Clear();
+            smokeTimerEnabled.Clear();
             smokeTimerArmed.Clear();
             smokeTimerStart.Clear();
             smokeTimerProjectiles.Clear();

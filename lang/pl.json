@@ -979,7 +979,6 @@
     "matchzy.gl.hint.crouch": "Kucnięcie + lewy przycisk",
     "matchzy.gl.hint.unknown": "Wyceluj i rzuć",
     "matchzy.gl.hint.more": "{0}/{1} - F: następny",
-    "matchzy.gl.trainernotready": "Figury i cele trenera lineupów wczytają się przy następnej zmianie mapy (plugin został wczytany w trakcie tej mapy). Do tego czasu widoczne są proste znaczniki.",
     "matchzy.pracmisc.follownadeoff": "Kamera granatu wyłączona. (.follownade ponownie: tylko miejsca lineupów)",
     "matchzy.pracmisc.follownadereturn": "Skocz, aby wrócić",
     "matchzy.pracmisc.follownadelineup": "Kamera granatu: automatycznie przy rzutach z miejsca lineupu. Skocz, aby wrócić. (.follownade ponownie: każdy rzut)",

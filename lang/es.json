@@ -979,7 +979,6 @@
     "matchzy.gl.hint.crouch": "Agacharse + clic izquierdo",
     "matchzy.gl.hint.unknown": "Apunta y lanza",
     "matchzy.gl.hint.more": "{0}/{1} - F: siguiente",
-    "matchzy.gl.trainernotready": "Las figuras y objetivos del entrenador de lineups se cargan con el próximo cambio de mapa (el plugin se cargó a mitad de este mapa). Hasta entonces se muestran marcadores simples.",
     "matchzy.pracmisc.follownadeoff": "Cámara de granada desactivada. (.follownade otra vez: solo puntos de lineup)",
     "matchzy.pracmisc.follownadereturn": "Salta para volver",
     "matchzy.pracmisc.follownadelineup": "Cámara de granada: automática al lanzar desde un punto de lineup. Salta para volver. (.follownade otra vez: todos los lanzamientos)",

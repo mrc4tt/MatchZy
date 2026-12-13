@@ -105,8 +105,6 @@ namespace MatchZy
             {
                 _nadeViewerFilters.Remove(player.SteamID);
                 ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.gl.showing", activeNadeGroups.Sum(g => g.Lineups.Count)));
-                if (!_jtModelsPrecached)
-                    ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.gl.trainernotready"));
                 return;
             }
             _nadeViewerFilters[player.SteamID] = filter;
@@ -278,8 +276,6 @@ namespace MatchZy
                     _nadeViewers.Add(player.SteamID);
                     RefreshNadeMarkersIfActive(player);
                     ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.gl.showing", activeNadeGroups.Sum(g => g.Lineups.Count)));
-                    if (!_jtModelsPrecached)
-                        ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.gl.trainernotready"));
                 }
                 return;
             }
@@ -303,8 +299,6 @@ namespace MatchZy
                 SetNadeTransmitListener(true);
                 StartNadeMarkerDraw(groups, lineups);
                 ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.gl.showing", lineups.Count));
-                if (!_jtModelsPrecached)
-                    ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.gl.trainernotready"));
             }
             catch (Exception e)
             {
@@ -712,8 +706,10 @@ namespace MatchZy
                 group.Glow = glow;
                 nadeMarkerEntities.Add(glow);
             }
-            // The place to stand, on the floor itself: a square in the type's colour. Lines are
-            // always drawn, so a spot can be seen and picked even where a model does not show.
+            // The place to stand, on the floor itself: a square in the type's colour. Off by
+            // default (matchzy_practice_lineup_floor_squares); the grenade above the spot is the
+            // mark, and picking it works by aim, not by an entity.
+            if (practiceLineupFloorSquares.Value)
             try
             {
                 var feet = new System.Numerics.Vector3(pos.X, pos.Y, pos.Z);

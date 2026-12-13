@@ -979,7 +979,6 @@
     "matchzy.gl.hint.crouch": "Ulu + kliko majtas",
     "matchzy.gl.hint.unknown": "Shënjo dhe hidhe",
     "matchzy.gl.hint.more": "{0}/{1} - F: tjetri",
-    "matchzy.gl.trainernotready": "Figurat dhe objektivat e trajnerit të lineup-eve ngarkohen me ndërrimin e ardhshëm të hartës (plugini u ngarkua në mes të kësaj harte). Deri atëherë shfaqen shënues të thjeshtë.",
     "matchzy.pracmisc.follownadeoff": "Kamera e granatës joaktive. (.follownade përsëri: vetëm vendet e lineup-eve)",
     "matchzy.pracmisc.follownadereturn": "Kërce për t'u kthyer",
     "matchzy.pracmisc.follownadelineup": "Kamera e granatës: automatike për hedhjet nga një vend lineup-i. Kërce për t'u kthyer. (.follownade përsëri: çdo hedhje)",

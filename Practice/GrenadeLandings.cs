@@ -156,7 +156,8 @@ namespace MatchZy
             landingSpots.Clear();
             landingSelected.Clear();
             landingCovered.Clear();
-            if (!HasCssTraceApi)
+            // Off by default (matchzy_practice_landing_marks): no landing is simulated either.
+            if (!practiceLandingMarks.Value || !HasCssTraceApi)
                 return;
             StepLandingSpots(new LandingBuild { Groups = groups, Lineups = lineups }, gen);
         }

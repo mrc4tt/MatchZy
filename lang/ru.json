@@ -979,7 +979,6 @@
     "matchzy.gl.hint.crouch": "Присед + ЛКМ",
     "matchzy.gl.hint.unknown": "Прицельтесь и бросайте",
     "matchzy.gl.hint.more": "{0}/{1} - F: следующий",
-    "matchzy.gl.trainernotready": "Фигуры и цели тренера лайнапов загрузятся при следующей смене карты (плагин был загружен посреди этой карты). До тех пор показываются простые метки.",
     "matchzy.pracmisc.follownadeoff": "Камера гранаты выключена. (.follownade ещё раз: только точки лайнапов)",
     "matchzy.pracmisc.follownadereturn": "Прыгните, чтобы вернуться",
     "matchzy.pracmisc.follownadelineup": "Камера гранаты: автоматически при броске с точки лайнапа. Прыгните, чтобы вернуться. (.follownade ещё раз: каждый бросок)",

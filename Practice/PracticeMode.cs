@@ -5268,7 +5268,7 @@ namespace MatchZy
             playerImpacts.Remove(slot);
             if (slot >= 0 && slot < _pipPreviewEnabled.Length)
                 _pipPreviewEnabled[slot] = practicePreviewDefault.Value;
-            smokeTimerDisabled.Remove(slot);
+            smokeTimerEnabled.Remove(slot);
             smokeTimerArmed.Remove(slot);
             smokeTimerStart.Remove(slot);
             if (!player.UserId.HasValue)
