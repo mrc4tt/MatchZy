@@ -648,6 +648,7 @@ namespace MatchZy
                         { "Map", currentMapName },
                         { "Type", nadeType },
                         { "Throw", lineupThrow },
+                        { "Owner", player.PlayerName },
                     };
 
                     // The throw itself, when the player just threw this lineup: where the game let
@@ -997,6 +998,32 @@ namespace MatchZy
                             resolvedGroup = all.First(x => x.Name == fuzzy).Group;
                         }
                     }
+                    // Nothing of the player's own or shared by that name: the lineups other players
+                    // saved on this map (matchzy_practice_lineups_visible_to_all). They come last, so
+                    // a name the player uses themselves never loads someone else's lineup.
+                    if (resolvedName == null && group == null && practiceLineupsVisibleToAll.Value)
+                    {
+                        var others = savedNadesDict
+                            .Where(g => g.Key != playerSteamID && g.Key != "default")
+                            .OrderBy(g => g.Key, StringComparer.Ordinal)
+                            .SelectMany(g => g.Value
+                                .Where(n => n.Value.TryGetValue("Map", out var m) && m == Server.MapName)
+                                .Select(n => (Group: g.Key, Name: n.Key)))
+                            .ToList();
+                        var hit = others.FirstOrDefault(x => string.Equals(x.Name, loadNadeName, StringComparison.OrdinalIgnoreCase));
+                        if (hit.Name == null)
+                        {
+                            string? fuzzy = StringSimilarity.FindMatchingName(loadNadeName, others.Select(x => x.Name).ToList());
+                            if (fuzzy != null)
+                                hit = others.First(x => x.Name == fuzzy);
+                        }
+                        if (hit.Name != null)
+                        {
+                            resolvedGroup = hit.Group;
+                            resolvedName = hit.Name;
+                            groups = new[] { hit.Group };
+                        }
+                    }
 
                     foreach (string currentSteamID in groups)
                     {
@@ -1048,6 +1075,9 @@ namespace MatchZy
 
                                     // Print messages
                                     ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.pm.lineuploadedsuccess", nearestName));
+                                    // Another player's lineup: say whose, and how to keep it.
+                                    if (currentSteamID != playerSteamID && currentSteamID != "default")
+                                        ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.pm.lineupcopyhint", nearestName, LineupOwnerLabel(currentSteamID, savedNadesDict[currentSteamID])));
 
                                     if (!string.IsNullOrWhiteSpace(lineupDesc))
                                     {
@@ -4758,6 +4788,8 @@ namespace MatchZy
             foreach (var practiceTimer in playerTimers.Values)
                 practiceTimer.KillTimer();
             playerTimers.Clear();
+            ClearPracticeRepeats();
+            ClearPracticeCountdowns();
         }
 
         [ConsoleCommand("css_throw", "Throws the last thrown grenade")]
@@ -5279,6 +5311,8 @@ namespace MatchZy
             // would get the leaver's throws (.last, .back), saved positions and noflash.
             if (playerTimers.Remove(uid, out var practiceTimer))
                 practiceTimer.KillTimer();
+            StopPracticeRepeat(uid);
+            StopPracticeCountdown(uid);
             lastGrenadesData.Remove(uid);
             lastGrenadeBackCursor.Remove(uid);
             nadeSpecificLastGrenadeData.Remove(uid);

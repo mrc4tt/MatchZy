@@ -1139,6 +1139,85 @@ namespace MatchZy
             }
         }
 
+        // .copynade <name> - copy a lineup another player saved on this map into the caller's own
+        // lineups, so it gets a mark with .shownades and can be renamed or changed without touching
+        // the original. The owner's lineup stays as it is.
+        public void HandleCopyNadeCommand(CCSPlayerController? player, string name)
+        {
+            if (!isPractice || !IsPlayerValid(player)) return;
+            name = (name ?? "").Trim();
+            if (name == "")
+            {
+                ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.cc.usage", ".copynade <name>"));
+                return;
+            }
+            if (!practiceLineupsVisibleToAll.Value)
+            {
+                ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.pm.nadenotfound", name));
+                return;
+            }
+
+            try
+            {
+                string map = Server.MapName;
+                string own = player!.SteamID.ToString();
+                string path = Path.Join(Server.GameDirectory + "/csgo/cfg", MatchZyCfgRel("savednades.json"));
+                var dict = File.Exists(path)
+                    ? JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, Dictionary<string, string>>>>(ReadSavedNadesJson(path))
+                    : null;
+                if (dict == null)
+                {
+                    ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.pm.nadenotfound", name));
+                    return;
+                }
+
+                // Other players' lineups on this map: an exact name first, then the closest one.
+                var others = dict
+                    .Where(g => g.Key != own && g.Key != "default")
+                    .OrderBy(g => g.Key, StringComparer.Ordinal)
+                    .SelectMany(g => g.Value
+                        .Where(n => n.Value.TryGetValue("Map", out var m) && m == map)
+                        .Select(n => (Group: g.Key, Name: n.Key)))
+                    .ToList();
+                var hit = others.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
+                if (hit.Name == null)
+                {
+                    string? fuzzy = StringSimilarity.FindMatchingName(name, others.Select(x => x.Name).ToList());
+                    if (fuzzy != null)
+                        hit = others.First(x => x.Name == fuzzy);
+                }
+                if (hit.Name == null)
+                {
+                    ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.pm.nadenotfound", name));
+                    return;
+                }
+
+                string ownerLabel = LineupOwnerLabel(hit.Group, dict[hit.Group]);
+                string destKey = isSaveNadesAsGlobalEnabled ? "default" : own;
+                if (!dict.TryGetValue(destKey, out var mine)) { mine = new(); dict[destKey] = mine; }
+                if (mine.Count >= maxSavedNades)
+                {
+                    PrintToPlayerChat(player, Localizer.ForPlayer(player, "matchzy.pm.nadelimitreached", $"{maxSavedNades}"));
+                    return;
+                }
+
+                // Names are unique per group, not per map: a taken name gets a number.
+                string target = mine.ContainsKey(hit.Name) ? LineupNameLogic.Unique(hit.Name, mine.Keys) : hit.Name;
+                mine[target] = new Dictionary<string, string>(dict[hit.Group][hit.Name])
+                {
+                    ["Owner"] = player.PlayerName,
+                    ["CopiedFrom"] = ownerLabel,
+                };
+                WriteTextAtomic(path, JsonSerializer.Serialize(dict, new JsonSerializerOptions { WriteIndented = true }));
+                ShowNadeMarksAfterSave(player);
+                ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.pm.lineupcopied", target, ownerLabel));
+            }
+            catch (Exception e)
+            {
+                Log($"[GrenadeLibrary] copynade: {e.Message}");
+            }
+        }
+
         // .sharenades [all] - move every player's private lineups (this map, or all maps) into the
         // "default" group of savednades.json, which every player sees. For a server whose players
         // saved lineups privately (matchzy_save_nades_as_global_enabled off) and now want them

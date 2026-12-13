@@ -428,6 +428,8 @@ public partial class MatchZy
             // add-only otherwise → unbounded growth across churning players.
             if (playerTimers.Remove(userId, out var practiceTimer))
                 practiceTimer.KillTimer();
+            StopPracticeRepeat(userId);
+            StopPracticeCountdown(userId);
             savedPlayerLocationData.Remove(userId);
             namedPlayerPositions.Remove(userId);
             flashTestList.Remove(userId);

@@ -202,16 +202,16 @@ namespace MatchZy
         {
             ".savenade", ".sn", ".delnade", ".dn", ".deletenade", ".delnades", ".delsmoke", ".deletesmoke",
             ".dellineup", ".deletelineup", ".importnade", ".listnades", ".lin", ".loadnade", ".ln",
-            ".libadd", ".libremove", ".liblist", ".sharenades", ".savebotpos", ".sbp", ".loadbotpos", ".lbp",
+            ".libadd", ".libremove", ".liblist", ".sharenades", ".copynade", ".savebotpos", ".sbp", ".loadbotpos", ".lbp",
             ".delbotpos", ".dbp", ".savepos", ".loadpos", ".delpos", ".spawn", ".sp", ".ctspawn", ".cts",
-            ".tspawn", ".ts", ".back", ".delay", ".throwindex", ".throwidx",
+            ".tspawn", ".ts", ".back", ".delay", ".repeat", ".countdown", ".throwindex", ".throwidx",
         };
 
         // Chat-dispatch words that are neither a commandActions key nor a css_ console command.
         // A word handled in EventPlayerChat but missing here would get a "did you mean" reply for
         // a neighbouring command, so new dot-only argument commands go in this list
         // (ChatCommandCoverageTests reads this file and fails the build's tests when one is missing).
-        private static readonly string[] DotOnlyArgCommands = { ".cts", ".ts", ".libadd", ".libremove", ".liblist", ".sharenades", ".delnades", ".report", ".map" };
+        private static readonly string[] DotOnlyArgCommands = { ".cts", ".ts", ".libadd", ".libremove", ".liblist", ".sharenades", ".copynade", ".delnades", ".report", ".map" };
 
         private HashSet<string>? _knownDotCommands;
 
@@ -672,6 +672,9 @@ namespace MatchZy
                 { ".ctcrouchbot", OnCtCrouchBotCommand },
                 { ".cbot", OnCrouchBotCommand },
                 { ".boost", OnBoostBotCommand },
+                { ".movebot", OnMoveBotCommand },
+                { ".swapbot", OnSwapBotCommand },
+                { ".botaim", OnBotAimCommand },
                 { ".crouchboost", OnCrouchBoostBotCommand },
                 { ".cboost", OnCrouchBoostBotCommand },
                 { ".nobot", OnNoBotCommand },
@@ -724,6 +727,8 @@ namespace MatchZy
                 { ".watchme", OnFASCommand },
                 { ".observeme", OnFASCommand },
                 { ".last", OnLastCommand },
+                { ".forward", OnForwardCommand },
+                { ".stoprepeat", OnStopRepeatCommand },
                 { ".throw", OnRethrowCommand },
                 { ".rethrow", OnRethrowCommand },
                 { ".rt", OnRethrowCommand },
@@ -2120,6 +2125,11 @@ namespace MatchZy
                         HandleLibAddCommand(player, messageCommandArg);
                     }
 
+                    if (cmdWord == ".copynade")
+                    {
+                        HandleCopyNadeCommand(player, messageCommandArg);
+                    }
+
                     if (cmdWord == ".sharenades")
                     {
                         HandleShareNadesCommand(player, messageCommandArg);
@@ -2252,6 +2262,16 @@ namespace MatchZy
                     if (cmdWord == ".back")
                     {
                         HandleBackCommand(player, messageCommandArg);
+                    }
+
+                    if (cmdWord == ".countdown")
+                    {
+                        HandleCountdownCommand(player, messageCommandArg);
+                    }
+
+                    if (cmdWord == ".repeat")
+                    {
+                        HandleRepeatCommand(player, messageCommandArg);
                     }
 
                     if (cmdWord == ".delay")

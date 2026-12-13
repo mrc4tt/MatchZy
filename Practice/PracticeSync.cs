@@ -421,6 +421,7 @@ namespace MatchZy
                     { "Angles", LineupFormat.Format(thrown.PlayerAngle.X, thrown.PlayerAngle.Y, 0f) },
                     { "Desc", "" },
                     { "Map", map },
+                    { "Owner", player.PlayerName },
                     { "Type", type },
                     { "Throw", info.Throw },
                     { "NadePos", LineupFormat.Format(thrown.Position.X, thrown.Position.Y, thrown.Position.Z) },

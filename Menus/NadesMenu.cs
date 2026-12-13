@@ -41,8 +41,106 @@ namespace MatchZy
                 string t = type;
                 menu.AddItem(t, (p, _) => OpenNadesListMenu(p, t, menu));
             }
+            if (practiceLineupsVisibleToAll.Value)
+                menu.AddItem("Other players", (p, _) => OpenNadesOwnersMenu(p, menu));
             menu.AddItem("Delete a lineup", (p, _) => OpenNadesDeleteMenu(p, menu));
             menu.Display(player, 0);
+        }
+
+        // The name shown for a savednades.json owner key: the player's current name when they are
+        // on the server, else the name stored with their newest save, else the SteamID (lineups
+        // saved before the name was stored).
+        // online: OnlineNamesBySteam(), when the caller labels more than one owner.
+        private string LineupOwnerLabel(string steamKey, Dictionary<string, Dictionary<string, string>> slots, Dictionary<string, string>? online = null)
+        {
+            if ((online ?? OnlineNamesBySteam()).TryGetValue(steamKey, out var current))
+                return current;
+            string stored = "";
+            foreach (var info in slots.Values)
+            {
+                if (info.TryGetValue("Owner", out var owner) && !string.IsNullOrWhiteSpace(owner))
+                    stored = owner;
+            }
+            return stored != "" ? stored : steamKey;
+        }
+
+        // SteamID (as the savednades.json key) -> name of every human on the server.
+        private Dictionary<string, string> OnlineNamesBySteam()
+        {
+            var names = new Dictionary<string, string>();
+            foreach (var other in Utilities.GetPlayers())
+            {
+                if (IsPlayerValid(other) && !other.IsBot)
+                    names[other.SteamID.ToString()] = other.PlayerName;
+            }
+            return names;
+        }
+
+        // "Other players": who else saved lineups on this map, then that player's lineups. Picking
+        // one loads it (same path as .loadnade); changing and deleting stay with the owner.
+        private void OpenNadesOwnersMenu(CCSPlayerController player, WasdMenu root)
+        {
+            if (!isPractice || !IsPlayerValid(player))
+                return;
+            string own = player.SteamID.ToString();
+            string map = Server.MapName;
+            List<(string Key, string Label, List<(string Name, string Type, string Throw)> Lineups)> owners = new();
+            try
+            {
+                string path = Path.Join(Server.GameDirectory + "/csgo/cfg", MatchZyCfgRel("savednades.json"));
+                var dict = File.Exists(path)
+                    ? JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, Dictionary<string, string>>>>(ReadSavedNadesJson(path)) ?? new()
+                    : new Dictionary<string, Dictionary<string, Dictionary<string, string>>>();
+                var online = OnlineNamesBySteam();
+                foreach (var (key, slots) in dict)
+                {
+                    if (key == own || key == "default")
+                        continue;
+                    List<(string Name, string Type, string Throw)> lineups = new();
+                    foreach (var (name, info) in slots)
+                    {
+                        if (!info.TryGetValue("Map", out var m) || m != map)
+                            continue;
+                        lineups.Add((name, info.TryGetValue("Type", out var ty) ? ty : "", info.TryGetValue("Throw", out var th) ? th : ""));
+                    }
+                    if (lineups.Count == 0)
+                        continue;
+                    lineups.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
+                    // The menu is drawn as HTML and a player name is free text.
+                    owners.Add((key, System.Net.WebUtility.HtmlEncode(LineupOwnerLabel(key, slots, online)), lineups));
+                }
+            }
+            catch (Exception e)
+            {
+                Log($"[NadesMenu] {e.Message}");
+            }
+            owners.Sort((a, b) => string.Compare(a.Label, b.Label, StringComparison.OrdinalIgnoreCase));
+
+            var sub = new WasdMenu($"Other players ({owners.Count})", this) { PrevMenu = root };
+            if (owners.Count == 0)
+                sub.AddItem("(no one else saved lineups on this map)", (_, _) => { });
+            foreach (var (key, label, lineups) in owners)
+            {
+                string ownerKey = key;
+                string ownerLabel = label;
+                var ownerLineups = lineups;
+                sub.AddItem($"{ownerLabel} ({ownerLineups.Count})", (p, _) =>
+                {
+                    var list = new WasdMenu($"{ownerLabel} ({ownerLineups.Count})", this) { PrevMenu = sub };
+                    foreach (var (name, type, thr) in ownerLineups)
+                    {
+                        // Another player's text, drawn as HTML here.
+                        string shown = System.Net.WebUtility.HtmlEncode(name);
+                        string itemLabel = string.IsNullOrEmpty(type) ? shown : $"[{System.Net.WebUtility.HtmlEncode(type)}] {shown}";
+                        if (!string.IsNullOrEmpty(thr))
+                            itemLabel += $" - {System.Net.WebUtility.HtmlEncode(thr)}";
+                        string loadName = name;
+                        list.AddItem(itemLabel, (p2, _) => HandleLoadNadeCommand(p2, loadName, ownerKey));
+                    }
+                    list.Display(p, 0);
+                });
+            }
+            sub.Display(player, 0);
         }
 
         // Only the lineups .delnade can remove: the player's own on this map (the shared "default"
