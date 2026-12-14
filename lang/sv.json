@@ -12,6 +12,7 @@
     "matchzy.knife.drawsideselection": "{green}{0}{default} valde att stanna eftersom tiden gick ut",
     "matchzy.knife.decidedtostay": "{green}{0}{silver} har valt att stanna.",
     "matchzy.knife.decidedtoswitch": "{green}{0}{silver} har valt att byta sida.",
+    "matchzy.knife.sidevote": "{green}{0}{silver}: rösta om sida på skärmen, {green}F1{silver} = byt sida, {green}F2{silver} = stanna. {green}.stay{silver} / {green}.switch{silver} fungerar också.",
     "matchzy.pause.pausedthematch": "{green}{0}{silver} har pausat matchen. Skriv .unpause för att fortsätta.",
     "matchzy.pause.teamsunpausedthematch": "Matchen har återupptagits!",
     "matchzy.pause.teamwantstounpause": "{green}{0}{default} vill avbryta pausen. Väntar på unpause från: {green}{1}{default}.",

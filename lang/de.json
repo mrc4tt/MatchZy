@@ -12,6 +12,7 @@
     "matchzy.knife.drawsideselection": "{green}{0}{default} bleibt, da die Zeit abgelaufen ist",
     "matchzy.knife.decidedtostay": "{green}{0}{silver} hat sich entschieden zu bleiben.",
     "matchzy.knife.decidedtoswitch": "{green}{0}{silver} hat sich entschieden, die Seiten zu wechseln.",
+    "matchzy.knife.sidevote": "{green}{0}{silver}: Stimmt auf dem Bildschirm über eure Seite ab, {green}F1{silver} = Seiten wechseln, {green}F2{silver} = bleiben. {green}.stay{silver} / {green}.switch{silver} gehen auch.",
     "matchzy.pause.pausedthematch": "{green}{0}{silver} hat das Match pausiert. Gib .unpause ein, um fortzufahren.",
     "matchzy.pause.teamsunpausedthematch": "Das Match geht weiter!",
     "matchzy.pause.teamwantstounpause": "{green}{0}{default} möchte die Pause beenden. Warte auf .unpause von: {green}{1}{default}.",

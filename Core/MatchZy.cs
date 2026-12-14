@@ -1190,6 +1190,8 @@ namespace MatchZy
             // Valve's raw round restore goes through MatchZy's restore (matchzy_raw_backup_restore).
             AddCommandListener("mp_backup_restore_load_file", OnRawBackupRestoreCommand, HookMode.Pre);
 
+            RegisterKnifeSideVote();
+
             RegisterEventHandler<EventRoundEnd>(
                 (@event, info) =>
                 {

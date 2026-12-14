@@ -4,6 +4,7 @@ A short summary of each release. The [full changelog](changelog.md) has the deta
 
 ## 1.0.33 <small>December 13, 2026</small>
 
+- **New:** `matchzy_knife_side_vote` (default `false`): the knife round winners pick their side in the game's vote panel (F1 = switch, F2 = stay). `.stay` / `.switch` still work.
 - **New:** `matchzy_practice_lineups_visible_to_all` (default `true`): every player can browse and load other players' saved lineups in practice (`.nades` -> "Other players", or `.loadnade <name>`). Only the owner can change or delete them.
 - **New:** `.copynade <name>` copies another player's lineup into your own, so it gets a `.shownades` mark and can be changed.
 - **New:** `.movebot` (your nearest bot comes to you), `.swapbot` (change places with it) and `.botaim` (a bot on the floor you aim at).

@@ -12,6 +12,7 @@
     "matchzy.knife.drawsideselection": "{green}{0}{default} valgte at blive, da tiden udløb",
     "matchzy.knife.decidedtostay": "{green}{0}{default} har besluttet at blive.",
     "matchzy.knife.decidedtoswitch": "{green}{0}{default} har besluttet at skifte.",
+    "matchzy.knife.sidevote": "{green}{0}{silver}: stem om side på skærmen, {green}F1{silver} = skift side, {green}F2{silver} = bliv. {green}.stay{silver} / {green}.switch{silver} virker også.",
     "matchzy.pause.pausedthematch": "{green}{0}{default} har sat kampen på pause. Skriv .unpause for at genoptage kampen.",
     "matchzy.pause.teamsunpausedthematch": "Begge hold har afbrudt pausen, kampen genoptages!",
     "matchzy.pause.teamwantstounpause": "{green}{0}{default} ønsker at genoptage kampen. {green}{1}{default}, skriv venligst !unpause for at bekræfte.",

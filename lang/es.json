@@ -12,6 +12,7 @@
     "matchzy.knife.drawsideselection": "{green}{0}{default} decidió quedarse porque se acabó el tiempo",
     "matchzy.knife.decidedtostay": "{green}{0}{silver} ha decidido quedarse.",
     "matchzy.knife.decidedtoswitch": "{green}{0}{silver} ha decidido cambiar de lado.",
+    "matchzy.knife.sidevote": "{green}{0}{silver}: votad vuestro lado en pantalla, {green}F1{silver} = cambiar de lado, {green}F2{silver} = quedarse. {green}.stay{silver} / {green}.switch{silver} también funcionan.",
     "matchzy.pause.pausedthematch": "{green}{0}{silver} ha pausado la partida. Escribe .unpause para reanudar.",
     "matchzy.pause.teamsunpausedthematch": "¡La partida se ha reanudado!",
     "matchzy.pause.teamwantstounpause": "{green}{0}{default} quiere reanudar la partida. Esperando la reanudación de: {green}{1}{default}.",
