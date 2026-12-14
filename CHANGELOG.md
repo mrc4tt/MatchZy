@@ -6,6 +6,7 @@ Based on [MatchZy](https://github.com/shobhit-pathak/MatchZy) by Shobhit Pathak,
 
 #### December 13, 2026
 
+- Knife round won by a side with no human player on it (bots only, or everyone left): the side choice is "stay" after 5 seconds and the match goes live. Before, nobody could type `.stay` / `.switch` and the match waited the full 60 seconds.
 - Fixed `.sleep` / `css_sleep` from practice mode leaving the practice settings on: players kept their grenades, infinite ammo and `sv_cheats`, and practice bots stayed frozen. Sleep mode now ends practice mode first, as `.exitprac` and a match load do.
 - Fixed the ready and coach scoreboard tags showing double brackets (`[[READY]]`, `[[UNREADY]]`, `[[Team COACH]]`). The game puts a clan tag in brackets itself, so the tags are now sent without their own.
 - Changed: the spawn smoke timer is off by default. After a spawn teleport a smoke no longer prints "Smoke thrown ... after your first move" and "Smoke popped ... (flight ...)" in chat. `.smoketimer` turns it on for you, as before; it stays on until you leave or practice ends.

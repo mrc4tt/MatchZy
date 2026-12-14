@@ -1548,6 +1548,35 @@ namespace MatchZy
             sideSelectionMessageTimer ??= AddTimer(chatTimerDelay, SendSideSelectionMessage, TimerFlags.REPEAT);
 
             DrawSideSelection();
+            StayWhenKnifeWinnerHasNoHumans();
+        }
+
+        private bool KnifeWinnerHasHumans()
+        {
+            foreach (var p in Utilities.GetPlayers())
+            {
+                if (IsHumanPlayerValid(p) && p.TeamNum == knifeWinner)
+                    return true;
+            }
+            return false;
+        }
+
+        // The knife winner is a side with no human on it (bots only, or everyone left): nobody
+        // can type .stay / .switch, and the match sat in side selection for the full time limit.
+        // Checked again after a few seconds, so a player who is just reconnecting keeps the choice.
+        private void StayWhenKnifeWinnerHasNoHumans()
+        {
+            if (KnifeWinnerHasHumans())
+                return;
+            AddTimer(5.0f, () =>
+            {
+                if (!isSideSelectionPhase || KnifeWinnerHasHumans())
+                    return;
+                SideSelectionTimer?.Kill();
+                SideSelectionTimer = null;
+                PrintLocalizedToAll("matchzy.knife.decidedtostay", knifeWinnerName);
+                StartLive();
+            }, TimerFlags.STOP_ON_MAPCHANGE);
         }
 
         public void RoundStartMessage()
