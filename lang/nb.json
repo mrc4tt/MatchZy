@@ -12,6 +12,7 @@
     "matchzy.knife.drawsideselection": "{green}{0}{default} valgte å bli fordi tiden løp ut",
     "matchzy.knife.decidedtostay": "{green}{0}{silver} har valgt å bli.",
     "matchzy.knife.decidedtoswitch": "{green}{0}{silver} har valgt å bytte side.",
+    "matchzy.knife.sidevote": "{green}{0}{silver}: stem over side på skjermen, {green}F1{silver} = bytt side, {green}F2{silver} = bli. {green}.stay{silver} / {green}.switch{silver} virker også.",
     "matchzy.pause.pausedthematch": "{green}{0}{silver} har pauset kampen. Skriv .unpause for å fortsette.",
     "matchzy.pause.teamsunpausedthematch": "Kampen fortsetter!",
     "matchzy.pause.teamwantstounpause": "{green}{0}{default} vil fortsette kampen. Venter på unpause fra: {green}{1}{default}.",

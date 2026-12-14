@@ -12,6 +12,7 @@
     "matchzy.knife.drawsideselection": "{green}{0}{default} vendosi të qëndrojë për shkak të kalimit të kohës",
     "matchzy.knife.decidedtostay": "{green}{0}{silver} ka vendosur të qëndrojë.",
     "matchzy.knife.decidedtoswitch": "{green}{0}{silver} ka vendosur të ndërrojë anët.",
+    "matchzy.knife.sidevote": "{green}{0}{silver}: votoni për anën në ekran, {green}F1{silver} = ndërro anë, {green}F2{silver} = qëndro. {green}.stay{silver} / {green}.switch{silver} punojnë gjithashtu.",
     "matchzy.pause.pausedthematch": "{green}{0}{silver} ka ndërprerë ndeshjen. Shkruani .unpause për të rifilluar.",
     "matchzy.pause.teamsunpausedthematch": "Të dyja skuadrat kanë hequr ndërprerjen, ndeshja po rifillon!",
     "matchzy.pause.teamwantstounpause": "{green}{0}{silver} dëshiron të heqë ndërprerjen. {green}{1}{silver}, ju lutem shkruani !unpause për të konfirmuar.",

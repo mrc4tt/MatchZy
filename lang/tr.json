@@ -12,6 +12,7 @@
     "matchzy.knife.drawsideselection": "{green}{0}{default} süre dolduğu için kalmaya karar verdi",
     "matchzy.knife.decidedtostay": "{green}{0}{silver} kalmaya karar verdi.",
     "matchzy.knife.decidedtoswitch": "{green}{0}{silver} taraf değiştirmeye karar verdi.",
+    "matchzy.knife.sidevote": "{green}{0}{silver}: taraf için ekranda oy verin, {green}F1{silver} = taraf değiştir, {green}F2{silver} = kal. {green}.stay{silver} / {green}.switch{silver} de çalışır.",
     "matchzy.pause.pausedthematch": "{green}{0}{silver} maçı durdurdu. Devam etmek için .unpause yazın.",
     "matchzy.pause.teamsunpausedthematch": "Maç devam ediyor!",
     "matchzy.pause.teamwantstounpause": "{green}{0}{default} maça devam etmek istiyor. Unpause bekleniyor: {green}{1}{default}.",

@@ -12,6 +12,7 @@
     "matchzy.knife.drawsideselection": "{green}{0}{default} zostają na swojej stronie, bo minął czas na decyzję",
     "matchzy.knife.decidedtostay": "{green}{0}{silver} zostają na swojej stronie.",
     "matchzy.knife.decidedtoswitch": "{green}{0}{silver} zmieniają strony.",
+    "matchzy.knife.sidevote": "{green}{0}{silver}: zagłosujcie na stronę na ekranie, {green}F1{silver} = zmiana stron, {green}F2{silver} = zostajemy. {green}.stay{silver} / {green}.switch{silver} też działają.",
     "matchzy.pause.pausedthematch": "{green}{0}{silver} zapauzowali mecz. Wpisz .unpause, aby wznowić.",
     "matchzy.pause.teamsunpausedthematch": "Mecz wznowiony!",
     "matchzy.pause.teamwantstounpause": "{green}{0}{default} chcą wznowić mecz. Czekamy na unpause od: {green}{1}{default}.",

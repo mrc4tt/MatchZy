@@ -12,6 +12,7 @@
     "matchzy.knife.drawsideselection": "{green}{0}{default} decied to stay due to the lapse of time",
     "matchzy.knife.decidedtostay": "{green}{0}{silver} has decided to stay.",
     "matchzy.knife.decidedtoswitch": "{green}{0}{silver} has decided to switch sides.",
+    "matchzy.knife.sidevote": "{green}{0}{silver}: vote for your side on screen, {green}F1{silver} = switch sides, {green}F2{silver} = stay. {green}.stay{silver} / {green}.switch{silver} also work.",
     "matchzy.pause.pausedthematch": "{green}{0}{silver} has paused the match. Type .unpause to resume.",
     "matchzy.pause.teamsunpausedthematch": "Match has resumed!",
     "matchzy.pause.teamwantstounpause": "{green}{0}{default} wants to unpause the match. Waiting for unpause from: {green}{1}{default}.",

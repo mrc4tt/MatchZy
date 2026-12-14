@@ -12,6 +12,7 @@
     "matchzy.knife.drawsideselection": "{green}{0}{default} остаются на своей стороне, так как время вышло",
     "matchzy.knife.decidedtostay": "{green}{0}{silver} решили остаться.",
     "matchzy.knife.decidedtoswitch": "{green}{0}{silver} решили сменить сторону.",
+    "matchzy.knife.sidevote": "{green}{0}{silver}: голосуйте за сторону на экране, {green}F1{silver} = сменить сторону, {green}F2{silver} = остаться. {green}.stay{silver} / {green}.switch{silver} тоже работают.",
     "matchzy.pause.pausedthematch": "{green}{0}{silver} поставили матч на паузу. Напиши .unpause, чтобы продолжить.",
     "matchzy.pause.teamsunpausedthematch": "Матч продолжается!",
     "matchzy.pause.teamwantstounpause": "{green}{0}{default} хотят снять паузу. Ждём подтверждения от: {green}{1}{default}.",

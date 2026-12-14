@@ -1548,6 +1548,7 @@ namespace MatchZy
             sideSelectionMessageTimer ??= AddTimer(chatTimerDelay, SendSideSelectionMessage, TimerFlags.REPEAT);
 
             DrawSideSelection();
+            QueueKnifeSideVote();
             StayWhenKnifeWinnerHasNoHumans();
         }
 
@@ -1678,6 +1679,7 @@ namespace MatchZy
             ExecLiveCFG();
             SideSelectionTimer?.Kill();
             SideSelectionTimer = null;
+            CancelKnifeSideVote();
 
             // mp_restartgame (in live cfg) resets the engine's internal team display
             // swap state, so reset our tracking flag to match the engine.
