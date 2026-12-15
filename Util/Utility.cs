@@ -4314,7 +4314,7 @@ namespace MatchZy
                     // neither looks missing. In scrim, .match switches back.
                     string adminCmds = isScrim
                         ? ".start .match .endmatch"
-                        : ".start .knife .scrim / .playout .endmatch";
+                        : ".start .knife .scrim .prac .playout .endmatch";
                     PrintHelpLine(player!, "matchzy.help.adminline", H("matchzy.help.label.admin"), adminCmds);
                 }
                 return;
