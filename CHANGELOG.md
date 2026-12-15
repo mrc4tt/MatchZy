@@ -4,7 +4,7 @@ Based on [MatchZy](https://github.com/shobhit-pathak/MatchZy) by Shobhit Pathak,
 
 # 1.0.33
 
-#### December 13, 2026
+#### December 15, 2026
 
 - Practice: the grenade follow camera no longer starts by itself. New default mode `key`: press E (use) while your last grenade is in the air (or a smoke / decoy still lies there) and the camera follows it; E, jump or a click brings you back (one look per grenade). It works for throws by hand and for `.throw` / `.rethrow`. What you aim at keeps E: a lineup mark, a landing icon or a spawn marker. `.follownade` now cycles E key / lineup spots (automatic, as before) / every throw / off. New convar `matchzy_practice_follownade_default` (`key`, `lineup`, `always`, `off`; default `key`) sets the mode players start with.
 - New convar `matchzy_knife_side_vote` (default `false`): after the knife round the winning team picks its side in the game's own vote panel ("Swap the teams?", shown in each player's language): F1 = switch sides, F2 = stay. The majority of the team decides as soon as the other answer cannot win, a tie stays, and after 30 seconds the votes cast decide. `.stay` / `.switch` / `.ct` / `.t` keep working and end the vote. With no vote cast the panel closes and the chat commands and the side selection time limit decide as before.
