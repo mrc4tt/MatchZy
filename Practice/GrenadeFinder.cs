@@ -864,7 +864,7 @@ namespace MatchZy
                 player.PrintToCenterAlert($"{(plan.Library ? plan.Name : "#" + armed.Number)} {what}\n{state}");
                 // E near a library lineup's spot puts the player back on it (checked 4 times a
                 // second here; finder results have their own E pick).
-                if (plan.Library && !running && (away > 3f || aimOff > 0.15f) && away < 160f && (player.Buttons & PlayerButtons.Use) != 0)
+                if (plan.Library && !running && (away > 3f || aimOff > 0.15f) && away < 160f && (player.Buttons & PlayerButtons.Use) != 0 && !NadeFollowWantsUse(player))
                     ReturnToArmedLineup(player, plan);
             }
         }
@@ -1102,7 +1102,7 @@ namespace MatchZy
                 bool use = (player.Buttons & PlayerButtons.Use) != 0;
                 bool was = finderUseDown.Contains(slot);
                 if (use) finderUseDown.Add(slot); else finderUseDown.Remove(slot);
-                if (!use || was || LookMenuOpen(slot))
+                if (!use || was || LookMenuOpen(slot) || NadeFollowWantsUse(player))
                     continue;
                 // E on a saved lineup's mark (.shownades) belongs to that lineup. Without this the
                 // finder took every E within 160 u of its own spot and put the player back there,

@@ -5296,6 +5296,7 @@ namespace MatchZy
         {
             _nadeFollows.Remove(player.SteamID);
             _nadeFollowEnabled.Remove(player.SteamID);
+            _nadeFollowLast.Remove(player.SteamID);
             int slot = player.Slot;
             playerImpacts.Remove(slot);
             if (slot >= 0 && slot < _pipPreviewEnabled.Length)

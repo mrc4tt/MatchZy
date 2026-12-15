@@ -217,6 +217,8 @@ namespace MatchZy
                 // The game rules go with the map: only forget the remembered team sizes.
                 ForgetPracticeTeamSize();
                 _nadeFollows.Clear();
+                _nadeFollowLast.Clear();
+                GrenadeThrownData.Thrown = null;
                 try { ForgetNadeTutorialState(); }
                 catch (Exception e) { Log($"[PracticeExtras] unload trainer: {e.Message}"); }
                 xrayGlows.Clear();

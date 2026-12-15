@@ -7,6 +7,10 @@ namespace MatchZy;
 
 public class GrenadeThrownData
 {
+    // Called after a plugin throw (.throw, .rethrow, ...) with the thrower and the new projectile.
+    // These projectiles are Globalname "custom", which the entity spawn handler skips.
+    public static Action<CCSPlayerController, CBaseCSGrenadeProjectile>? Thrown;
+
     public Vector Position { get; private set; }
 
     public QAngle Angle { get; private set; }
@@ -236,6 +240,7 @@ public class GrenadeThrownData
                 smoke.SmokeColor.Y = smokeColor.Value.G;
                 smoke.SmokeColor.Z = smokeColor.Value.B;
             }
+            Thrown?.Invoke(player, grenadeEntity);
         }
     }
 }

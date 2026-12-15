@@ -9,9 +9,11 @@ using CounterStrikeSharp.API.Modules.Utils;
 namespace MatchZy
 {
     // Grenade follow camera (practice, per player). .follownade cycles the mode:
-    //   lineup (default) - automatic for a throw from a lineup trainer spot (where the hud hint shows),
-    //   always           - every throw,
-    //   off              - never.
+    //   key (default) - never by itself: E (use) while the player's last grenade still exists starts it,
+    //   lineup        - automatic for a throw from a lineup trainer spot (where the hud hint shows),
+    //   always        - every throw,
+    //   off           - never.
+    // The server default is matchzy_practice_follownade_default.
     //
     // A view entity (m_hViewEntity) on a live player crashed the server in earlier attempts (see the
     // removed gcam). This moves the player's own pawn instead, the way lineup workshop maps do it:
@@ -45,6 +47,10 @@ namespace MatchZy
             public uint PrevFov;
             public bool FovSet;
             public bool Smoke;
+            // Started with E: the camera takes over at once, and that same press (still held)
+            // must not end it: E ends it only after it was let go once.
+            public bool KeyStart;
+            public bool WaitUseRelease;
         }
 
         // Set up as lineup workshop maps have it: close behind the grenade in flight, far back
@@ -65,10 +71,25 @@ namespace MatchZy
         private const float NfMaxSeconds = 30.0f;
         private const float NfStillAtCamSq = 96.0f * 96.0f; // a tick of falling is far less    // hard stop (a stuck decoy, a lost projectile)
 
-        private enum NadeFollowMode { Lineup, Always, Off }
+        private enum NadeFollowMode { Key, Lineup, Always, Off }
 
-        // Players not listed use the default (Lineup).
+        // Players not listed use the server default (matchzy_practice_follownade_default).
         private readonly Dictionary<ulong, NadeFollowMode> _nadeFollowEnabled = new();
+        // Key mode: the player's last thrown grenade (raw handle), by hand or by .throw / .rethrow.
+        private readonly Dictionary<ulong, uint> _nadeFollowLast = new();
+
+        private NadeFollowMode NadeFollowModeFor(ulong id)
+        {
+            if (_nadeFollowEnabled.TryGetValue(id, out var mode))
+                return mode;
+            return (practiceFollowNadeDefault.Value ?? "").Trim().ToLowerInvariant() switch
+            {
+                "lineup" => NadeFollowMode.Lineup,
+                "always" => NadeFollowMode.Always,
+                "off" => NadeFollowMode.Off,
+                _ => NadeFollowMode.Key,
+            };
+        }
         private readonly Dictionary<ulong, NadeFollow> _nadeFollows = new();
         private static readonly Color NfTrailColor = Color.FromArgb(255, 0, 200, 255);
         private const float NfTrailSeconds = 3.0f;
@@ -80,6 +101,9 @@ namespace MatchZy
         {
             RegisterListener<Listeners.OnTick>(OnNadeFollowTick);
             RegisterListener<Listeners.OnTick>(OnNadeSpeedTick);
+            RegisterListener<Listeners.OnPlayerButtonsChanged>(OnNadeFollowKey);
+            // .throw / .rethrow grenades skip the spawn handler (Globalname "custom").
+            GrenadeThrownData.Thrown = OnPluginThrowForNadeFollow;
             RegisterLookMenu();
             RegisterSpotRings();
         }
@@ -90,17 +114,21 @@ namespace MatchZy
             if (!RequirePractice(player) || !IsHumanPlayerValid(player))
                 return;
             ulong id = player!.SteamID;
-            var mode = _nadeFollowEnabled.GetValueOrDefault(id, NadeFollowMode.Lineup) switch
+            var mode = NadeFollowModeFor(id) switch
             {
+                NadeFollowMode.Key => NadeFollowMode.Lineup,
                 NadeFollowMode.Lineup => NadeFollowMode.Always,
                 NadeFollowMode.Always => NadeFollowMode.Off,
-                _ => NadeFollowMode.Lineup,
+                _ => NadeFollowMode.Key,
             };
             _nadeFollowEnabled[id] = mode;
+            if (mode != NadeFollowMode.Key)
+                _nadeFollowLast.Remove(id);
             if (mode == NadeFollowMode.Off)
                 StopNadeFollow(player, id, putBack: true);
             string key = mode switch
             {
+                NadeFollowMode.Key => "matchzy.pracmisc.follownadekey",
                 NadeFollowMode.Always => "matchzy.pracmisc.follownadealways",
                 NadeFollowMode.Off => "matchzy.pracmisc.follownadeoff",
                 _ => "matchzy.pracmisc.follownadelineup",
@@ -112,13 +140,18 @@ namespace MatchZy
         private void TryStartNadeFollow(CCSPlayerController player, CBaseCSGrenadeProjectile projectile)
         {
             ulong id = player.SteamID;
-            if (!isPractice || _nadeFollows.ContainsKey(id))
+            if (!isPractice || player.IsBot)
                 return;
-            // A throw during a recording (.rec, .stratrec, .stratslot or their countdown) would put
-            // the camera flight into the recorded path.
-            if (IsPracticeRecordingFor(id))
+            var mode = NadeFollowModeFor(id);
+            // Key mode: nothing starts here, the grenade is only remembered for E.
+            if (mode == NadeFollowMode.Key)
+            {
+                if (projectile.IsValid)
+                    _nadeFollowLast[id] = projectile.EntityHandle.Raw;
                 return;
-            var mode = _nadeFollowEnabled.GetValueOrDefault(id, NadeFollowMode.Lineup);
+            }
+            if (_nadeFollows.ContainsKey(id))
+                return;
             bool onLineupSpot = _jtViews.TryGetValue(id, out var view) && JtGroupAlive(id, view.OnSpot);
             // A grenade finder lineup counts as a lineup spot too (the throw may be a running one).
             var here = player.PlayerPawn.Value?.AbsOrigin;
@@ -129,6 +162,112 @@ namespace MatchZy
             }
             if (mode == NadeFollowMode.Off || (mode == NadeFollowMode.Lineup && !onLineupSpot))
                 return;
+            StartNadeFollow(player, projectile, keyStart: false);
+        }
+
+        // .throw / .rethrow / .last and the like (GrenadeThrownData.Throw): remembered for E.
+        private void OnPluginThrowForNadeFollow(CCSPlayerController player, CBaseCSGrenadeProjectile projectile)
+        {
+            try
+            {
+                if (!isPractice || !IsHumanPlayerValid(player) || !projectile.IsValid)
+                    return;
+                if (NadeFollowModeFor(player.SteamID) == NadeFollowMode.Key)
+                    _nadeFollowLast[player.SteamID] = projectile.EntityHandle.Raw;
+            }
+            catch (Exception e)
+            {
+                Log($"[NadeFollow] plugin throw: {e.Message}");
+            }
+        }
+
+        // The player's remembered grenade, while it still exists (key mode).
+        private CBaseCSGrenadeProjectile? NadeFollowLastProjectile(ulong id)
+        {
+            if (!_nadeFollowLast.TryGetValue(id, out uint raw))
+                return null;
+            var projectile = new CHandle<CBaseCSGrenadeProjectile>(raw).Value;
+            if (projectile == null || !projectile.IsValid)
+            {
+                _nadeFollowLast.Remove(id);
+                return null;
+            }
+            return projectile;
+        }
+
+        private static bool NadeFollowProjectileFlying(CBaseCSGrenadeProjectile projectile)
+        {
+            var v = projectile.AbsVelocity;
+            return v.X * v.X + v.Y * v.Y + v.Z * v.Z >= 25.0f;
+        }
+
+        // For the other E users that lose to the camera (back onto a lineup spot, a finder result):
+        // true while the camera runs, or while E would start it on a grenade still in the air.
+        private bool NadeFollowWantsUse(CCSPlayerController player)
+        {
+            if (_nadeFollows.Count == 0 && _nadeFollowLast.Count == 0)
+                return false;
+            ulong id = player.SteamID;
+            if (_nadeFollows.ContainsKey(id))
+                return true;
+            var projectile = NadeFollowLastProjectile(id);
+            return projectile != null && NadeFollowModeFor(id) == NadeFollowMode.Key && NadeFollowProjectileFlying(projectile);
+        }
+
+        // E pressed (rising edge). What the player aims at goes first: a lineup mark, a landing
+        // icon, a spawn marker, an open menu, a box being drawn. A landed grenade also gives way to
+        // "E = back onto the loaded lineup's spot"; one in the air does not.
+        private void OnNadeFollowKey(CCSPlayerController player, PlayerButtons pressed, PlayerButtons released)
+        {
+            if (!isPractice || _nadeFollowLast.Count == 0 || (pressed & PlayerButtons.Use) == 0)
+                return;
+            try
+            {
+                if (!IsHumanPlayerValid(player))
+                    return;
+                ulong id = player.SteamID;
+                if (_nadeFollows.ContainsKey(id) || NadeFollowModeFor(id) != NadeFollowMode.Key)
+                    return;
+                var projectile = NadeFollowLastProjectile(id);
+                if (projectile == null)
+                    return;
+                int slot = player.Slot;
+                if (drawSessions.ContainsKey(slot) || LookMenuOpen(slot))
+                    return;
+                if (grenadeLibraryActive && _nadeViewers.Contains(id)
+                    && (AimedLandingSpot(player) != null || AimedGroupIndex(player) >= 0))
+                    return;
+                if (spawnMarkersActive && TargetSpawnMarkerIndex(player) >= 0)
+                    return;
+                var here = player.PlayerPawn.Value?.AbsOrigin;
+                if (!NadeFollowProjectileFlying(projectile) && here != null
+                    && finderArmed.TryGetValue(slot, out var armed) && armed.Plan.Library)
+                {
+                    float dx = here.X - armed.Plan.Feet.X, dy = here.Y - armed.Plan.Feet.Y;
+                    float awaySq = dx * dx + dy * dy;
+                    if (awaySq > 3f * 3f && awaySq < 160f * 160f)
+                        return;
+                }
+                StartNadeFollow(player, projectile, keyStart: true);
+                // One look per grenade: the E that ends the camera must not start it again (the
+                // tick may end it before this listener sees the same press).
+                if (_nadeFollows.ContainsKey(id))
+                    _nadeFollowLast.Remove(id);
+            }
+            catch (Exception e)
+            {
+                Log($"[NadeFollow] key: {e.Message}");
+            }
+        }
+
+        private void StartNadeFollow(CCSPlayerController player, CBaseCSGrenadeProjectile projectile, bool keyStart)
+        {
+            ulong id = player.SteamID;
+            // A throw during a recording (.rec, .stratrec, .stratslot or their countdown) would put
+            // the camera flight into the recorded path.
+            if (_nadeFollows.ContainsKey(id) || IsPracticeRecordingFor(id))
+                return;
+            _jtViews.TryGetValue(id, out var view);
             var pawn = player.PlayerPawn.Value;
             var o = pawn?.AbsOrigin;
             if (pawn == null || !pawn.IsValid || o == null || !player.PawnIsAlive || !projectile.IsValid)
@@ -148,6 +287,8 @@ namespace MatchZy
                 CamPos = new Vector(o.X, o.Y, o.Z),
                 StartedAt = Server.CurrentTime,
                 PrevMove = pawn.MoveType,
+                KeyStart = keyStart,
+                WaitUseRelease = keyStart,
             };
             _nadeFollows[id] = f;
             // The lineup hint goes while the camera flies (it comes back on the spot afterwards).
@@ -237,7 +378,7 @@ namespace MatchZy
                         var ga = early.AbsOrigin;
                         float ex = ga.X - eo.X, ey = ga.Y - eo.Y, ez = ga.Z - (eo.Z + pawn.ViewOffset.Z);
                         float limit = NfDistFollow * NfStartFactor;
-                        if (ex * ex + ey * ey + ez * ez < limit * limit && now - f.StartedAt < 1.0f)
+                        if (!f.KeyStart && ex * ex + ey * ey + ez * ez < limit * limit && now - f.StartedAt < 1.0f)
                             continue;
                         // Back to where they stood when the camera took over is wrong for a jumpthrow
                         // (in the air) or a running throw: a finder lineup has its own spot.
@@ -265,7 +406,11 @@ namespace MatchZy
                         continue;
                     }
                     // Jump, a click or use ends it (the throw's own click is over after 0.4 s).
-                    bool jump = (player.Buttons & (PlayerButtons.Jump | PlayerButtons.Attack | PlayerButtons.Attack2 | PlayerButtons.Use)) != 0
+                    bool useDown = (player.Buttons & PlayerButtons.Use) != 0;
+                    if (f.WaitUseRelease && !useDown)
+                        f.WaitUseRelease = false;
+                    bool jump = ((player.Buttons & (PlayerButtons.Jump | PlayerButtons.Attack | PlayerButtons.Attack2)) != 0
+                            || (useDown && !f.WaitUseRelease))
                         && now - f.StartedAt > 0.4f;
                     bool expired = now - f.StartedAt > NfMaxSeconds || (f.LandedAt >= 0 && now - f.LandedAt > NfLandedSeconds);
                     if (jump || expired)
@@ -479,6 +624,9 @@ namespace MatchZy
                     }
                 }
             _nadeFollows.Clear();
+            _nadeFollowLast.Clear();
+            if (unloading)
+                GrenadeThrownData.Thrown = null;
             // Map start: the beams went with the old map. Unload: the tick that drains them stops, so
             // they are removed now. Practice end: the tick keeps removing them as they come due.
             if (unloading)

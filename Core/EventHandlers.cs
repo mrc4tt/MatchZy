@@ -790,7 +790,7 @@ public partial class MatchZy
                     QAngle eyeAngles = player.PlayerPawn.Value.EyeAngles;
                     ushort itemIndex = projectile.ItemIndex;
                     uint projIndex = projectile.Index;
-                    // .follownade: the camera follows this grenade (opt-in, practice only).
+                    // .follownade: the camera follows this grenade, or remembers it for E (practice only).
                     TryStartNadeFollow(player, projectile);
                     // .nadespeed: slow motion while this grenade flies.
                     OnNadeSpeedThrow(projectile);
