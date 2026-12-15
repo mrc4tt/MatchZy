@@ -2,7 +2,7 @@
 
 A short summary of each release. The [full changelog](changelog.md) has the details and background for every change.
 
-## 1.0.33 <small>December 13, 2026</small>
+## 1.0.33 <small>December 15, 2026</small>
 
 - **Changed:** The grenade follow camera in practice no longer starts by itself: press E while your grenade is in the air to follow it (also after `.throw` / `.rethrow`). `.follownade` brings the automatic modes back; `matchzy_practice_follownade_default` sets the server default.
 - **New:** `matchzy_knife_side_vote` (default `false`): the knife round winners pick their side in the game's vote panel (F1 = switch, F2 = stay). `.stay` / `.switch` still work.
