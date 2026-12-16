@@ -316,11 +316,11 @@ namespace MatchZy
             try { dynamicEnabled = ConVar.Find("tv_enable_dynamic")?.GetPrimitiveValue<bool>() == true; } catch { }
             if (!dynamicEnabled)
             {
-                Log("[Demo] CSTV bot is not connected and tv_enable_dynamic is 0 - GOTV comes back only after a map change.");
+                Log("[Demo] CSTV bot is not connected and tv_enable_dynamic is 0 - CSTV comes back only after a map change.");
                 return false;
             }
 
-            Log("[Demo] CSTV bot is not connected (kicked?) - restarting GOTV with tv_enable 0/1 before recording.");
+            Log("[Demo] CSTV bot is not connected (kicked?) - restarting CSTV with tv_enable 0/1 before recording.");
             cstvRestartPending = true;
             Server.ExecuteCommand("tv_enable 0");
             // Not STOP_ON_MAPCHANGE: GOTV must be switched back on even if the map changes meanwhile.
@@ -705,13 +705,13 @@ namespace MatchZy
 
             if (demoStartAttempts >= DemoStartMaxAttempts)
             {
-                Log($"[Demo] GOTV demo {expectedDemoFile} {reason} after {demoStartAttempts} attempts - giving up for this map.");
+                Log($"[Demo] CSTV demo {expectedDemoFile} {reason} after {demoStartAttempts} attempts - giving up for this map.");
                 AnnounceDemoStatus("matchzy.demo.startfailed");
                 // No demo exists, so map_result / match_cancelled and the stats export must not name one.
                 activeDemoFile = "";
                 return;
             }
-            Log($"[Demo] GOTV demo {expectedDemoFile} {reason} - retrying tv_record.");
+            Log($"[Demo] CSTV demo {expectedDemoFile} {reason} - retrying tv_record.");
             StartDemoRecording();
         }
 

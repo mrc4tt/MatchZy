@@ -523,6 +523,7 @@ namespace MatchZy
                 return false;
             }
             bool liveSetupRequired = false;
+            bool configRestored = false;
 
             Dictionary<string, string> backupData = new();
             try
@@ -594,6 +595,7 @@ namespace MatchZy
                         ApplyDefaultRemoteLog(restoredConfig);
                     matchConfig = restoredConfig;
                     SetupRoundBackupFile();
+                    configRestored = true;
                 }
                 // Copy the restored values INTO the existing Team objects rather than replacing the
                 // references. teamSides is a Dictionary<Team, string> and Team has no Equals /
@@ -649,7 +651,18 @@ namespace MatchZy
                 }
                 if (backupData.TryGetValue("map_name", out var map_name))
                 {
-                    if (!IsSameMap(map_name, Server.MapName))
+                    // A backup of a wingman (or other mode) match on a server running another game
+                    // mode: the map has to be loaded again in the match's mode, or the round is
+                    // restored with the wrong team sizes and rules. Only on the first call: the
+                    // call after the map change (isRoundRestorePending) must not reload again, or a
+                    // server whose own cfg forces a game mode would change map forever.
+                    bool gameModeReload = configRestored && !isRoundRestorePending && IsMapReloadRequiredForGameMode();
+                    if (gameModeReload)
+                    {
+                        Log($"[RestoreRoundBackup] The match's game mode ({MatchGameMode()}) is not the server's: loading {map_name} again in that mode before the restore.");
+                        SetCorrectGameMode();
+                    }
+                    if (gameModeReload || !IsSameMap(map_name, Server.MapName))
                     {
                         // Backups store the plain map name; a workshop map whose id is not known
                         // (e.g. after a server restart) cannot be loaded from it.
@@ -687,6 +700,12 @@ namespace MatchZy
                         liveSetupRequired = true;
                     }
                 }
+                // The restore is applied from here on, so the queue is used up. HandleMatchStart
+                // clears it too, but a restore forced by repeating the command in warmup does not go
+                // through there: the flag stayed set, the match was kept across the next map change
+                // because of it, and the next map's start restored this old round again.
+                isRoundRestorePending = false;
+                pendingRestoreFileName = "";
                 if (backupData.TryGetValue("TerroristTimeOuts", out var terroristTimeouts))
                 {
                     gameRules.TerroristTimeOuts = int.Parse(terroristTimeouts);

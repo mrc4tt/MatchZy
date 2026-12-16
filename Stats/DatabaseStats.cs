@@ -409,6 +409,28 @@ namespace MatchZy
         }
 
         /// <summary>
+        /// matchzy_doctor: opens a connection and runs "SELECT 1". Null when the database answers,
+        /// else the reason. Call off the game thread.
+        /// </summary>
+        public async Task<string?> CheckConnectionAsync()
+        {
+            try
+            {
+                await WaitForInitAsync();
+                using IDbConnection connection = CreateNewConnection();
+                connection.Open();
+                using IDbCommand command = connection.CreateCommand();
+                command.CommandText = "SELECT 1";
+                command.ExecuteScalar();
+                return null;
+            }
+            catch (Exception e)
+            {
+                return e.Message;
+            }
+        }
+
+        /// <summary>
         /// Creates a fresh, dedicated DB connection. EVERY database operation must use one of
         /// these and dispose it - never a shared field.
         ///

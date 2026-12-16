@@ -723,6 +723,29 @@ namespace MatchZy
             }
         }
 
+        // Admins who already got the "!knife is the knife menu" line (once per plugin load).
+        private readonly HashSet<ulong> _knifeAliasHintShown = new();
+        private bool? _weaponPaintsInstalled;
+
+        // True when a WeaponPaints plugin folder with its DLL sits next to MatchZy's. Checked once.
+        private bool IsWeaponPaintsInstalled()
+        {
+            if (_weaponPaintsInstalled.HasValue)
+                return _weaponPaintsInstalled.Value;
+            bool found = false;
+            try
+            {
+                string? pluginsDir = Path.GetDirectoryName(ModuleDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+                found = pluginsDir != null && File.Exists(Path.Combine(pluginsDir, "WeaponPaints", "WeaponPaints.dll"));
+            }
+            catch (Exception e)
+            {
+                Log($"[KnifeAlias] could not check for WeaponPaints: {e.Message}");
+            }
+            _weaponPaintsInstalled = found;
+            return found;
+        }
+
         [ConsoleCommand("css_roundknife", "Toggles knife round for the match.")]
         [ConsoleCommand("css_rk", "Toggles knife round for the match.")]
         [ConsoleCommand("css_kr", "Toggles knife round for the match.")]
@@ -730,6 +753,18 @@ namespace MatchZy
         [ConsoleCommand("css_knife", "Toggles knife round for the match.")]
         public void OnKnifeCommand(CCSPlayerController? player, CommandInfo? command)
         {
+            // WeaponPaints registers css_knife too (its knife menu), so "!knife" from a player ran
+            // both plugins: an admin who opened the knife menu also turned the knife round off
+            // without noticing. With WeaponPaints installed, css_knife typed by a player is left
+            // to WeaponPaints; .rk / .kniferound, the other css_ names and the console still toggle.
+            if (player != null && command != null && IsWeaponPaintsInstalled()
+                && string.Equals(command.GetArg(0), "css_knife", StringComparison.OrdinalIgnoreCase))
+            {
+                if (IsPlayerAdmin(player, "css_roundknife", "@css/config") && _knifeAliasHintShown.Add(player.SteamID))
+                    PrintToPlayerChat(player, Localizer.ForPlayer(player, "matchzy.cc.knifealias"));
+                return;
+            }
+
             // player == null is the server console / panel console (rcon). It used to return
             // here, so the knife round could only be toggled in game.
             if (!IsPlayerAdmin(player, "css_roundknife", "@css/config"))
