@@ -409,6 +409,8 @@ public partial class MatchZy
             try { OnSpectatorCoachDisconnect(player); } catch (Exception e) { Log($"[EventPlayerDisconnect] spectator coach cleanup: {e.Message}"); }
 
             noFlashList.Remove(userId);
+            practiceDamageInfoOverrides.Remove(userId);
+            ForgetPracticeSprayPlayer(userId);
             lastGrenadesData.Remove(userId);
             lastGrenadeBackCursor.Remove(userId);
             lastSpawnMarkerUseTime.Remove(userId);

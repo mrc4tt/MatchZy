@@ -16,7 +16,7 @@ namespace MatchZy
     public partial class MatchZy : BasePlugin
     {
         public override string ModuleName => "MatchZy";
-        public override string ModuleVersion => "1.0.33";
+        public override string ModuleVersion => "1.0.34";
 
         // Shown next to the version in the load line and the version command, so a log or a
         // support question tells this fork (1.0.x) apart from the original MatchZy (0.x).
@@ -318,7 +318,7 @@ namespace MatchZy
             SideSelectionTimer = null;
 
             SideSelectionTimer = AddTimer(
-                60.0f,
+                Math.Max(5, sideSelectionTimeout.Value),
                 () =>
                 {
                     Server.NextFrame(() =>
@@ -447,6 +447,8 @@ namespace MatchZy
                 var cfgFolderName = Path.GetFileName(matchzyCfgDir.TrimEnd('/'));
                 // One startup line instead of one per step; warnings and errors still log on their own.
                 Log($"MatchZy {ModuleVersion} ({ForkLabel}) loaded | config: csgo/cfg/{cfgFolderName} | maps: {mapRotationList.Count} | admins: {loadedAdmins.Count}");
+                // After config.cfg has been executed: one log line if the server setup has problems.
+                AddTimer(15.0f, LogDoctorSummaryOnce);
                 var configPath = Path.Combine(matchzyCfgDir, ConfigFiles.Paths.Config);
                 if (File.Exists(configPath))
                 {
@@ -793,6 +795,10 @@ namespace MatchZy
                 { ".mhelp", OnAdminHelpCommand },
                 { ".matchadmin", OnMatchAdminCommand },
                 { ".ma", OnMatchAdminCommand },
+                { ".status", OnMatchStatusCommand },
+                { ".matchstatus", OnMatchStatusCommand },
+                { ".mstatus", OnMatchStatusCommand },
+                { ".doctor", OnDoctorCommand },
                 { ".matchsetup", OnMatchSetupCommand },
             };
 
@@ -1191,6 +1197,7 @@ namespace MatchZy
             AddCommandListener("mp_backup_restore_load_file", OnRawBackupRestoreCommand, HookMode.Pre);
 
             RegisterKnifeSideVote();
+            RegisterReadyStallHint();
 
             RegisterEventHandler<EventRoundEnd>(
                 (@event, info) =>
@@ -1807,9 +1814,8 @@ namespace MatchZy
 
                     if (isPractice && victim!.IsBot && !attacker!.IsBot)
                     {
-                        int damage = @event.DmgHealth;
-                        int postDamageHealth = @event.Health;
-                        PrintToPlayerChat(attacker!, Localizer.ForPlayer(attacker!, "matchzy.pracc.damage", damage, victim.PlayerName, postDamageHealth));
+                        PrintPracticeBotDamage(attacker!, victim, @event);
+                        OnPracticeSprayBotHurt(attacker!, @event);
                         return HookResult.Continue;
                     }
 
@@ -2049,6 +2055,11 @@ namespace MatchZy
                     {
                         HandleAdminCall(player, messageCommandArg, report: false);
                         return HookResult.Continue;
+                    }
+
+                    if (cmdWord == ".sidedecision")
+                    {
+                        HandleSideDecisionCommand(player, messageCommandArg);
                     }
 
                     if (cmdWord == ".addreadytime")

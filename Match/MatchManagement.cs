@@ -238,8 +238,10 @@ namespace MatchZy
             {
                 bool loaded = LoadMatchFromJSONCore(jsonData, skipMapChange);
                 matchLoadLogCapture = false;
+                // A config that resumes a series ("series_score") keeps its map number in the
+                // marker, so a recovery only takes round backups of the map the series is on.
                 if (loaded)
-                    SaveActiveMatch(jsonData);
+                    SaveActiveMatch(jsonData, mapNumber: matchConfig.CurrentMapNumber > 0 ? matchConfig.CurrentMapNumber : null);
                 RecordMatchLoad(loaded, loaded ? "" : matchLoadLogTail ?? "The match config was refused.");
                 return loaded;
             }

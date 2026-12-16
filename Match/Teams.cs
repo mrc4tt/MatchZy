@@ -4,6 +4,7 @@ using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Core.Translations;
 using CounterStrikeSharp.API.Core.Attributes.Registration;
 using CounterStrikeSharp.API.Modules.Commands;
+using CounterStrikeSharp.API.Modules.Utils;
 using Newtonsoft.Json.Linq;
 
 namespace MatchZy
@@ -211,6 +212,54 @@ namespace MatchZy
                 return;
             }
             command.ReplyToCommand($"Player {playerName} added to {playerTeam} successfully!");
+            string placed = PlaceAddedRosterPlayer(playerSteamId);
+            if (placed != "")
+                command.ReplyToCommand(placed);
+        }
+
+        // matchzy_addplayer for someone who is already on the server (a stand-in watching from the
+        // spectators): the roster change alone left them where they were until they reconnected,
+        // and out of playerData, so they could not ready up either. Returns the line for the
+        // caller, "" when the player is not on the server or is already where they belong.
+        private string PlaceAddedRosterPlayer(string steamId)
+        {
+            if (!ulong.TryParse(steamId, out ulong id))
+                return "";
+            CCSPlayerController? online = null;
+            foreach (var p in Utilities.GetPlayers())
+            {
+                if (p != null && p.IsValid && !p.IsBot && !p.IsHLTV && p.Connected == PlayerConnectedState.Connected && p.SteamID == id)
+                {
+                    online = p;
+                    break;
+                }
+            }
+            if (online == null)
+                return "";
+
+            // A player outside the rosters is not tracked (ready-up, stats); this one is now.
+            UpdatePlayersMap();
+            if (IsMatchCoach(online) || IsSpectatorCoach(online))
+                return "";
+            string name = online.PlayerName;
+            // Still in the team menu: the jointeam lock lets them pick their roster side.
+            if (online.TeamNum == (byte)CsTeam.None)
+                return $"{name} is on the server in the team menu and can join their side now.";
+
+            CsTeam target = GetPlayerTeam(online);
+            if (target == CsTeam.None)
+                target = CsTeam.Spectator;
+            if (online.Team == target)
+                return "";
+            bool toSide = target is CsTeam.Terrorist or CsTeam.CounterTerrorist;
+            if (toSide && IsSideFull(target, online))
+                return $"{name} is on the server but stays where they are: their side is full (players_per_team).";
+            // From one side to the other in a live match costs a death and a round: left to the
+            // admin. From the spectators they join dead and play from the next round.
+            if (toSide && isMatchLive && online.TeamNum != (byte)CsTeam.Spectator)
+                return $"{name} is on the server on the other side and was not moved: the match is live.";
+            SwitchPlayerTeam(online, target);
+            return $"{name} is on the server and is moved to {target}.";
         }
 
         // For panels: list a coach on a team of the loaded match. matchzy_addplayer puts the

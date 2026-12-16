@@ -27,6 +27,7 @@ namespace MatchZy
             RegisterXray();
             RegisterStrategyRecorder();
             RegisterUtilityExpire();
+            RegisterPracticeSpray();
             RegisterListener<Listeners.OnPlayerButtonsChanged>(OnSmokeTimerButtonHandler);
         }
 
@@ -189,6 +190,8 @@ namespace MatchZy
             ResetStrats();
             ResetUtilityExpire();
             ResetSmokeSpawnTimer();
+            ResetPracticeDamageInfo();
+            ResetPracticeSpray();
         }
 
         /// <summary>
@@ -253,6 +256,9 @@ namespace MatchZy
                 case ".kevlar": HandleBotArmorCommand(player, helmet: false); return true;
                 case ".armor": HandleBotArmorCommand(player, helmet: true); return true;
                 case ".botgun": HandleBotGunCommand(player, arg); return true;
+                case ".damageinfo": HandleDamageInfoCommand(player, arg); return true;
+                case ".spray": HandleSprayToggle(player); return true;
+                case ".recoil": HandleSprayToggle(player); return true;
                 case ".dismiss": OnDismissConsoleCommand(player, null); return true;
                 case ".dismissall": OnDismissAllConsoleCommand(player, null); return true;
                 case ".runboost": OnRunBoostConsoleCommand(player, null); return true;

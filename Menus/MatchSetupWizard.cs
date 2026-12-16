@@ -83,9 +83,9 @@ namespace MatchZy
         {
             if (!ValidateSetupOwner(player))
                 return;
-            var menu = new WasdMenu($"Match Setup - Series", this);
+            var menu = new WasdMenu(M(player, "matchzy.menu.setup.title.series"), this);
             menu.AddItem(
-                "Best of 1 (BO1)",
+                M(player, "matchzy.menu.setup.bo", 1),
                 (p, _) =>
                 {
                     // The wizard can be reclaimed by another admin; a stale menu must not touch it.
@@ -97,7 +97,7 @@ namespace MatchZy
                 }
             );
             menu.AddItem(
-                "Best of 2 (BO2)",
+                M(player, "matchzy.menu.setup.bo", 2),
                 (p, _) =>
                 {
                     // The wizard can be reclaimed by another admin; a stale menu must not touch it.
@@ -109,7 +109,7 @@ namespace MatchZy
                 }
             );
             menu.AddItem(
-                "Best of 3 (BO3)",
+                M(player, "matchzy.menu.setup.bo", 3),
                 (p, _) =>
                 {
                     // The wizard can be reclaimed by another admin; a stale menu must not touch it.
@@ -121,7 +121,7 @@ namespace MatchZy
                 }
             );
             menu.AddItem(
-                "Best of 5 (BO5)",
+                M(player, "matchzy.menu.setup.bo", 5),
                 (p, _) =>
                 {
                     // The wizard can be reclaimed by another admin; a stale menu must not touch it.
@@ -134,8 +134,28 @@ namespace MatchZy
             );
             // Series is the top wizard menu (no PrevMenu), so add an explicit way back to the css_ma
             // admin menu. Abandons the in-progress setup (clears activeSetup) - re-enter via New Match Setup.
+            // The last setups started from this wizard: one pick, then straight to the confirm step.
+            foreach (var recent in LoadRecentSetups())
+            {
+                var captured = recent;
+                menu.AddItem(
+                    M(player, "matchzy.menu.setup.recent", RecentSetupSummary(recent)),
+                    (p, _) =>
+                    {
+                        if (!ValidateSetupOwner(p))
+                            return;
+                        var s = activeSetup!;
+                        s.NumMaps = captured.NumMaps;
+                        s.SkipVeto = captured.SkipVeto;
+                        s.KnifeRound = captured.KnifeRound;
+                        s.GameMode = captured.GameMode;
+                        s.SelectedMaps = new List<string>(captured.SelectedMaps);
+                        OpenConfirmMenu(p);
+                    }
+                );
+            }
             menu.AddItem(
-                "« Back to Admin Menu",
+                M(player, "matchzy.menu.setup.backadmin"),
                 (p, _) =>
                 {
                     // The wizard can be reclaimed by another admin; a stale menu must not touch it.
@@ -145,7 +165,7 @@ namespace MatchZy
                     OpenMatchAdminMenu(p);
                 }
             );
-            menu.AddItem("Cancel Setup", (p, _) => CancelSetup(p));
+            menu.AddItem(M(player, "matchzy.menu.setup.cancel"), (p, _) => CancelSetup(p));
             menu.Display(player, 0);
         }
 
@@ -153,8 +173,8 @@ namespace MatchZy
         {
             if (!ValidateSetupOwner(player))
                 return;
-            var menu = new WasdMenu($"Match Setup - Game Mode", this);
-            menu.AddItem("« Back", (p, _) => OpenSeriesMenu(p));
+            var menu = new WasdMenu(M(player, "matchzy.menu.setup.title.mode"), this);
+            menu.AddItem(M(player, "matchzy.menu.back"), (p, _) => OpenSeriesMenu(p));
             foreach (var (mode, label) in new[]
             {
                 ("competitive", "Competitive (5v5)"),
@@ -177,7 +197,7 @@ namespace MatchZy
                     }
                 );
             }
-            menu.AddItem("Cancel Setup", (p, _) => CancelSetup(p));
+            menu.AddItem(M(player, "matchzy.menu.setup.cancel"), (p, _) => CancelSetup(p));
             menu.Display(player, 0);
         }
 
@@ -201,10 +221,10 @@ namespace MatchZy
             var s = activeSetup!;
             var pool = SetupMapPool(s);
             int poolSize = pool.Count;
-            var menu = new WasdMenu($"Map Selection (BO{s.NumMaps})", this);
-            menu.AddItem("« Back", (p, _) => OpenGameModeMenu(p));
+            var menu = new WasdMenu(M(player, "matchzy.menu.setup.title.maps", s.NumMaps), this);
+            menu.AddItem(M(player, "matchzy.menu.back"), (p, _) => OpenGameModeMenu(p));
             menu.AddItem(
-                $"Pre-pick {s.NumMaps} map(s) - no veto",
+                M(player, "matchzy.menu.setup.prepick", s.NumMaps),
                 (p, _) =>
                 {
                     // The wizard can be reclaimed by another admin; a stale menu must not touch it.
@@ -218,7 +238,7 @@ namespace MatchZy
             if (poolSize > s.NumMaps)
             {
                 menu.AddItem(
-                    $"Veto from full pool ({poolSize} maps)",
+                    M(player, "matchzy.menu.setup.vetopool", poolSize),
                     (p, _) =>
                     {
                         // The wizard can be reclaimed by another admin; a stale menu must not touch it.
@@ -230,7 +250,7 @@ namespace MatchZy
                     }
                 );
             }
-            menu.AddItem("Cancel Setup", (p, _) => CancelSetup(p));
+            menu.AddItem(M(player, "matchzy.menu.setup.cancel"), (p, _) => CancelSetup(p));
             menu.Display(player, 0);
         }
 
@@ -239,7 +259,7 @@ namespace MatchZy
             if (!ValidateSetupOwner(player))
                 return;
             var s = activeSetup!;
-            var menu = new WasdMenu($"Pick Maps - {s.SelectedMaps.Count}/{s.NumMaps}", this);
+            var menu = new WasdMenu(M(player, "matchzy.menu.setup.title.pick", s.SelectedMaps.Count, s.NumMaps), this);
             foreach (var map in SetupMapPool(s))
             {
                 int pickIdx = s.SelectedMaps.IndexOf(map);
@@ -262,10 +282,10 @@ namespace MatchZy
             }
             if (s.SelectedMaps.Count == s.NumMaps)
             {
-                menu.AddItem(">> Continue", (p, _) => OpenSidesMenu(p));
+                menu.AddItem(M(player, "matchzy.menu.setup.continue"), (p, _) => OpenSidesMenu(p));
             }
-            menu.AddItem("« Back", (p, _) => OpenMapModeMenu(p));
-            menu.AddItem("Cancel Setup", (p, _) => CancelSetup(p));
+            menu.AddItem(M(player, "matchzy.menu.back"), (p, _) => OpenMapModeMenu(p));
+            menu.AddItem(M(player, "matchzy.menu.setup.cancel"), (p, _) => CancelSetup(p));
             menu.Display(player, 0);
         }
 
@@ -273,9 +293,9 @@ namespace MatchZy
         {
             if (!ValidateSetupOwner(player))
                 return;
-            var menu = new WasdMenu($"Side Selection", this);
+            var menu = new WasdMenu(M(player, "matchzy.menu.setup.title.sides"), this);
             menu.AddItem(
-                "Knife round decides sides",
+                M(player, "matchzy.menu.setup.knifesides"),
                 (p, _) =>
                 {
                     // The wizard can be reclaimed by another admin; a stale menu must not touch it.
@@ -286,7 +306,7 @@ namespace MatchZy
                 }
             );
             menu.AddItem(
-                "Skip knife (Team1 starts CT)",
+                M(player, "matchzy.menu.setup.skipknife"),
                 (p, _) =>
                 {
                     // The wizard can be reclaimed by another admin; a stale menu must not touch it.
@@ -296,8 +316,8 @@ namespace MatchZy
                     OpenConfirmMenu(p);
                 }
             );
-            menu.AddItem("« Back", (p, _) => OpenMapModeMenu(p));
-            menu.AddItem("Cancel Setup", (p, _) => CancelSetup(p));
+            menu.AddItem(M(player, "matchzy.menu.back"), (p, _) => OpenMapModeMenu(p));
+            menu.AddItem(M(player, "matchzy.menu.setup.cancel"), (p, _) => CancelSetup(p));
             menu.Display(player, 0);
         }
 
@@ -309,14 +329,14 @@ namespace MatchZy
             string team1 = ResolveTeam1Name();
             string team2 = ResolveTeam2Name();
 
-            var menu = new WasdMenu($"Confirm Match", this);
-            menu.AddItem($"BO{s.NumMaps} - change", (p, _) => OpenSeriesMenu(p));
-            menu.AddItem($"Mode: {s.GameMode} - change", (p, _) => OpenGameModeMenu(p));
-            string mapSummary = s.SkipVeto ? $"Maps ({s.SelectedMaps.Count}/{s.NumMaps}): {string.Join(" → ", s.SelectedMaps)}" : $"Veto pool: {s.SelectedMaps.Count} maps";
+            var menu = new WasdMenu(M(player, "matchzy.menu.setup.title.confirm"), this);
+            menu.AddItem(M(player, "matchzy.menu.setup.changebo", s.NumMaps), (p, _) => OpenSeriesMenu(p));
+            menu.AddItem(M(player, "matchzy.menu.setup.changemode", s.GameMode), (p, _) => OpenGameModeMenu(p));
+            string mapSummary = s.SkipVeto ? M(player, "matchzy.menu.setup.maps", s.SelectedMaps.Count, s.NumMaps, string.Join(" → ", s.SelectedMaps)) : M(player, "matchzy.menu.setup.vetopoolsummary", s.SelectedMaps.Count);
             menu.AddItem(mapSummary, (p, _) => OpenMapModeMenu(p));
-            menu.AddItem($"Sides: {(s.KnifeRound ? "Knife" : "Team1 CT")} - change", (p, _) => OpenSidesMenu(p));
+            menu.AddItem(M(player, s.KnifeRound ? "matchzy.menu.setup.sidesknife" : "matchzy.menu.setup.sidesteam1"), (p, _) => OpenSidesMenu(p));
             menu.AddItem(
-                $"Teams: {team1} vs {team2}",
+                M(player, "matchzy.menu.setup.teams", team1, team2),
                 (p, o) =>
                 {
                     // The wizard can be reclaimed by another admin; a stale menu must not touch it.
@@ -326,8 +346,8 @@ namespace MatchZy
                     o.PostSelectAction = CS2MenuManager.API.Enum.PostSelectAction.Nothing;
                 }
             );
-            menu.AddItem($"{ChatColors.Green}>> START MATCH", (p, _) => FinalizeMatchSetup(p));
-            menu.AddItem("Cancel Setup", (p, _) => CancelSetup(p));
+            menu.AddItem(M(player, "matchzy.menu.setup.start"), (p, _) => FinalizeMatchSetup(p));
+            menu.AddItem(M(player, "matchzy.menu.setup.cancel"), (p, _) => CancelSetup(p));
             menu.Display(player, 0);
         }
 
@@ -399,11 +419,68 @@ namespace MatchZy
 
             if (ok)
             {
+                SaveRecentSetup(s);
                 PrintLocalizedToAll(s.SkipVeto ? "matchzy.menu.setupconfigurednoveto" : "matchzy.menu.setupconfiguredveto", s.NumMaps);
             }
             else
             {
                 ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.menu.setuploadfailed"));
+            }
+        }
+
+        private const int RecentSetupsKept = 3;
+
+        private string RecentSetupsPath => Path.Combine(MatchZyCfgDir, "matchsetup_recent.json");
+
+        private static string RecentSetupSummary(MatchSetupState s)
+        {
+            string maps = s.SkipVeto ? string.Join(", ", s.SelectedMaps) : "veto";
+            return $"BO{s.NumMaps} {s.GameMode}: {maps}{(s.KnifeRound ? " +knife" : "")}";
+        }
+
+        // Setups whose maps are no longer in matchzymaps.cfg are left out.
+        private List<MatchSetupState> LoadRecentSetups()
+        {
+            try
+            {
+                if (!File.Exists(RecentSetupsPath))
+                    return new List<MatchSetupState>();
+                var all = Newtonsoft.Json.JsonConvert.DeserializeObject<List<MatchSetupState>>(File.ReadAllText(RecentSetupsPath))
+                    ?? new List<MatchSetupState>();
+                return all
+                    .Where(s => s != null && s.NumMaps is >= 1 and <= 5 && s.SelectedMaps != null && s.SelectedMaps.Count > 0
+                        && (s.SkipVeto ? s.SelectedMaps.Count == s.NumMaps : s.SelectedMaps.Count > s.NumMaps)
+                        && s.SelectedMaps.All(m => SetupMapPool(s).Contains(m)))
+                    .Take(RecentSetupsKept)
+                    .ToList();
+            }
+            catch (Exception e)
+            {
+                Log($"[MatchSetup] Could not read {RecentSetupsPath}: {e.Message}");
+                return new List<MatchSetupState>();
+            }
+        }
+
+        private void SaveRecentSetup(MatchSetupState setup)
+        {
+            try
+            {
+                string summary = RecentSetupSummary(setup);
+                var list = LoadRecentSetups().Where(s => RecentSetupSummary(s) != summary).ToList();
+                list.Insert(0, setup);
+                var slim = list.Take(RecentSetupsKept).Select(s => new
+                {
+                    s.NumMaps,
+                    s.SkipVeto,
+                    s.KnifeRound,
+                    s.GameMode,
+                    s.SelectedMaps,
+                });
+                File.WriteAllText(RecentSetupsPath, Newtonsoft.Json.JsonConvert.SerializeObject(slim, Newtonsoft.Json.Formatting.Indented));
+            }
+            catch (Exception e)
+            {
+                Log($"[MatchSetup] Could not write {RecentSetupsPath}: {e.Message}");
             }
         }
 

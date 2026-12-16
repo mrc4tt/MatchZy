@@ -505,7 +505,8 @@ namespace MatchZy
                 mapChangePending = true;
                 string nextMap = matchConfig.Maplist[matchConfig.CurrentMapNumber];
                 Console.WriteLine("Changing map to: " + nextMap);
-                ChangeMap(nextMap, 10);
+                long vetoMatchId = liveMatchId;
+                ChangeMap(nextMap, 10, () => isMatchSetup && liveMatchId == vetoMatchId);
                 Console.WriteLine("Map change initiated.");
             }
             else

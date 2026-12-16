@@ -136,8 +136,12 @@ namespace MatchZy
                     if (tracked)
                     {
                         var b = victim;
-                        AddTimer(PracticeBotRespawnDelay, () =>
+                        float delay = Math.Clamp(practiceBotRespawnDelay.Value, PracticeBotRespawnDelay, 60f);
+                        AddTimer(delay, () =>
                         {
+                            // Practice can have ended while a long delay ran.
+                            if (!isPractice || isDryRun)
+                                return;
                             // Still ours? .nobots / a kick in between removes it from the list.
                             if (!botRespawnEnabled || !b.IsValid || !b.UserId.HasValue)
                                 return;

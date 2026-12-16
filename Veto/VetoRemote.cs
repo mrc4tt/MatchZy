@@ -184,64 +184,60 @@ namespace MatchZy
                     Reply(isPreVeto ? "the veto has not started: the teams are not ready" : "no veto is running");
                     return;
                 }
-                (string pendingTeam, string pendingAction) = VetoPendingStep();
-                if (pendingAction == "")
-                {
-                    Reply("the veto is not waiting for a step yet");
-                    return;
-                }
-                if (pendingTeam != team || pendingAction != action)
-                {
-                    Reply($"the veto is waiting for {pendingTeam} {pendingAction}");
-                    return;
-                }
-
-                vetoActionSource = "rcon";
-                try
-                {
-                    if (action == "side")
-                    {
-                        string side = value.ToLowerInvariant();
-                        if (side != "ct" && side != "t")
-                        {
-                            Reply("side must be ct or t");
-                            return;
-                        }
-                        PickSide(side == "ct" ? CsTeam.CounterTerrorist : CsTeam.Terrorist, team);
-                    }
-                    else
-                    {
-                        Team stepTeam = team == "team1" ? matchzyTeam1 : matchzyTeam2;
-                        int teamSide = teamSides[stepTeam] == "CT" ? (int)CsTeam.CounterTerrorist : (int)CsTeam.Terrorist;
-                        bool done = action == "ban" ? BanMap(value, teamSide) : PickMap(value, teamSide);
-                        if (!done)
-                        {
-                            Reply($"{value} is not a map left in the pool");
-                            return;
-                        }
-                    }
-                }
-                finally
-                {
-                    vetoActionSource = "captain";
-                }
-
-                // The step is taken: its timer must not also decide it before the next frame.
-                CancelVetoStepTimer();
-                Reply("");
-                // The next step can end the veto (map change, moving players): not from inside the
-                // command handler.
-                Server.NextFrame(() =>
-                {
-                    if (isVeto)
-                        HandleVetoStep();
-                });
+                Reply(TakeVetoStepFor(team, action, value));
             }
             catch (Exception e)
             {
                 Log($"[OnRemoteVetoCommand] {e.Message}");
                 Reply("internal error, see the server log");
             }
+        }
+
+        // Takes the pending veto step for a team on its behalf (matchzy_veto over RCON, the admin
+        // menu). Returns "" when the step was taken, else why not (English, for a panel or an admin).
+        // The veto events report it as "rcon": the step was not taken by the team's captain.
+        private string TakeVetoStepFor(string team, string action, string value)
+        {
+            (string pendingTeam, string pendingAction) = VetoPendingStep();
+            if (pendingAction == "")
+                return "the veto is not waiting for a step yet";
+            if (pendingTeam != team || pendingAction != action)
+                return $"the veto is waiting for {pendingTeam} {pendingAction}";
+
+            vetoActionSource = "rcon";
+            try
+            {
+                if (action == "side")
+                {
+                    string side = value.ToLowerInvariant();
+                    if (side != "ct" && side != "t")
+                        return "side must be ct or t";
+                    PickSide(side == "ct" ? CsTeam.CounterTerrorist : CsTeam.Terrorist, team);
+                }
+                else
+                {
+                    Team stepTeam = team == "team1" ? matchzyTeam1 : matchzyTeam2;
+                    int teamSide = teamSides[stepTeam] == "CT" ? (int)CsTeam.CounterTerrorist : (int)CsTeam.Terrorist;
+                    bool done = action == "ban" ? BanMap(value, teamSide) : PickMap(value, teamSide);
+                    if (!done)
+                        return $"{value} is not a map left in the pool";
+                }
+            }
+            finally
+            {
+                vetoActionSource = "captain";
+            }
+
+            // The step is taken: its timer must not also decide it before the next frame.
+            CancelVetoStepTimer();
+            // The next step can end the veto (map change, moving players): not from inside the
+            // command handler.
+            Server.NextFrame(() =>
+            {
+                if (isVeto)
+                    HandleVetoStep();
+            });
+            return "";
         }
     }
 }

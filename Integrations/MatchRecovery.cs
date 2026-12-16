@@ -33,6 +33,9 @@ namespace MatchZy
             public string MapName { get; set; } = "";
             public DateTime SavedAtUtc { get; set; }
             public string MatchJson { get; set; } = "";
+            // Set once a series has moved on to a later map (SaveSeriesResumeMarker): the map
+            // number the series is on, so only that map's round backups are taken for a recovery.
+            public int? MapNumber { get; set; }
         }
 
         // Parsed marker for the connect gate; null = not read yet / no marker.
@@ -60,7 +63,34 @@ namespace MatchZy
 
         private string BackupFolderPath() => Path.Combine(Server.GameDirectory, "csgo", "MatchZyDataBackup");
 
-        private void SaveActiveMatch(string jsonData)
+        // A series moves on to its next map: the marker becomes the match config with the decided
+        // maps, their sides and the series score (SeriesResumeLogic), for the next map. A server
+        // restart between two maps used to recover the last round of the map that was already
+        // finished, or load the original config and start the series over at 0-0.
+        private void SaveSeriesResumeMarker(string nextMap)
+        {
+            try
+            {
+                var marker = activeMatchCacheValid ? cachedActiveMatch : ReadActiveMatchRaw();
+                if (marker == null)
+                    return;
+                string? resumeJson = SeriesResumeLogic.BuildResumeJson(marker.MatchJson, liveMatchId, matchConfig.Maplist,
+                    matchConfig.MapSides, matchzyTeam1.seriesScore, matchzyTeam2.seriesScore);
+                if (resumeJson == null)
+                {
+                    Log("[ActiveMatch] The match config cannot carry the series score (teams are not listed in it); a restart before the next map's first round starts the series over.");
+                    return;
+                }
+                SaveActiveMatch(resumeJson, nextMap, matchConfig.CurrentMapNumber);
+                Log($"[ActiveMatch] Series {matchzyTeam1.seriesScore}-{matchzyTeam2.seriesScore}: a restart now continues with map {matchConfig.CurrentMapNumber + 1} ({nextMap}).");
+            }
+            catch (Exception e)
+            {
+                Log($"[ActiveMatch] {e.Message}");
+            }
+        }
+
+        private void SaveActiveMatch(string jsonData, string? mapName = null, int? mapNumber = null)
         {
             try
             {
@@ -75,9 +105,10 @@ namespace MatchZy
                 var marker = new ActiveMatchMarker
                 {
                     MatchId = matchId,
-                    MapName = Server.MapName,
+                    MapName = mapName ?? Server.MapName,
                     SavedAtUtc = DateTime.UtcNow,
                     MatchJson = jsonData,
+                    MapNumber = mapNumber,
                 };
                 cachedActiveMatch = marker;
                 cachedActiveMatchConfig = null;
@@ -405,6 +436,13 @@ namespace MatchZy
                 .ToList();
             if (files.Count == 0)
                 return null;
+            // A series on a later map: only that map's rounds. The finished map's last round can be
+            // newer than the marker's one minute of slack and must not be restored.
+            if (marker.MapNumber != null)
+            {
+                string mapPrefix = $"matchzy_{marker.MatchId}_{marker.MapNumber}_round";
+                return files.FirstOrDefault(f => f.Name.StartsWith(mapPrefix, StringComparison.Ordinal));
+            }
             string prefix = $"matchzy_{marker.MatchId}_";
             return files.FirstOrDefault(f => f.Name.StartsWith(prefix, StringComparison.Ordinal)) ?? files[0];
         }

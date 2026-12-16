@@ -307,9 +307,13 @@ namespace MatchZy
             Get5GameState state = Get5GameState.None;
 
             // The order of checks have been checked to work. Please be carefull if you change the order.
-            if (!isMatchSetup)
+            // No loaded match and nothing started: none. A match started without a config (.match,
+            // .scrim) is reported from its knife round on, so a panel sees the server as busy and
+            // gets the match id its round backups are stored under. Its warmup stays "none": a
+            // server waiting in the ready-up is free for a panel to load a match on.
+            if (!isMatchSetup && (!matchStarted || isDryRun || isPractice))
             {
-                state = Get5GameState.None; // If the match has not been set up, then the state is none
+                state = Get5GameState.None;
             }
             else if (isVeto)
             {

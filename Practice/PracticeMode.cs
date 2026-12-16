@@ -370,7 +370,8 @@ namespace MatchZy
             GetSpawns();
             ResetPracticeExtras();
             AddTimer(1.5f, () => { if (isPractice) WarmSpawnFloorCache(); }, TimerFlags.STOP_ON_MAPCHANGE);
-            AddTimer(2.0f, StartXrayDefault, TimerFlags.STOP_ON_MAPCHANGE);
+            if (practiceXrayDefault.Value)
+                AddTimer(2.0f, StartXrayDefault, TimerFlags.STOP_ON_MAPCHANGE);
             if (spawnMarkersEnabledDefault.Value)
             {
                 // Drawn on the next frame, so the boxes are there when practice is. They used to
@@ -5321,6 +5322,8 @@ namespace MatchZy
             namedPlayerPositions.Remove(uid);
             flashTestList.Remove(uid);
             noFlashList.Remove(uid);
+            practiceDamageInfoOverrides.Remove(uid);
+            ForgetPracticeSprayPlayer(uid);
             lastSpawnMarkerUseTime.Remove(uid);
             ForgetBotLoadout(uid);
             // The leaver's override can be what kept buddha off (or the regen timer on); re-derive
