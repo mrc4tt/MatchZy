@@ -182,6 +182,12 @@ namespace MatchZy
             if (string.IsNullOrWhiteSpace(mapName))
                 return;
 
+            // "+host_workshop_map <id> +map <empty>" boots the placeholder map "<empty>" first and
+            // the workshop map after its download. The placeholder must not use up the pending id,
+            // or the workshop map that follows is never bound to it.
+            if (!IsSafeMapName(mapName))
+                return;
+
             // A workshop command that never loaded (bad id, failed download) leaves its pending state
             // behind; the next map is then a normal one and must not inherit it.
             if (IsLocalMapFile(mapName) == true)
