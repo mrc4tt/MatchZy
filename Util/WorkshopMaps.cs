@@ -114,44 +114,11 @@ namespace MatchZy
             string id = CommandArg(info);
             if (IsWorkshopId(id))
             {
-                string? nested = NestedMapOfLoadedWorkshopMap(id);
-                if (nested != null)
-                {
-                    Log($"[Workshop] Blocked 'host_workshop_map {id}': this workshop map is already loaded and the engine would start its nested map '{nested}' instead, which cannot be mounted and leaves the server without a map. Change to another map first to reload it.");
-                    return HookResult.Stop;
-                }
                 _pendingWorkshopMapId = id;
                 _pendingWorkshopByName = false;
                 _workshopMapChangeSeen = true;
             }
             return HookResult.Continue;
-        }
-
-        // Some workshop maps pack a second world inside the map vpk (a 3D skybox, maps/<name>_skybox.vpk).
-        // That file is only visible while the map is mounted. "host_workshop_map <id>" for the map that
-        // is already loaded then picks the nested name from the addon's map list ("Level loading started
-        // for '<name>_skybox'"), the old map is unmounted, the nested vpk is gone, and the load ends in
-        // "Failed to mount world vpk file" + NETWORK_DISCONNECT_CLIENT_NO_MAP.
-        // Returns the nested map name when <id> is the loaded workshop map and such a map is visible.
-        private string? NestedMapOfLoadedWorkshopMap(string id)
-        {
-            try
-            {
-                if (!AreServerGlobalsReady())
-                    return null;
-                string current = Server.MapName;
-                if (string.IsNullOrWhiteSpace(current) || !IsSafeMapName(current))
-                    return null;
-                LearnCurrentWorkshopMap();
-                if (!_workshopMapIds.TryGetValue(current, out var currentId) || currentId != id)
-                    return null;
-                string nested = current + "_skybox";
-                return Server.IsMapValid(nested) ? nested : null;
-            }
-            catch
-            {
-                return null;
-            }
         }
 
         private HookResult OnDsWorkshopChangelevelCommand(CCSPlayerController? player, CommandInfo info)
