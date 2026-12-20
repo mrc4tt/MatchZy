@@ -26,6 +26,13 @@ MikZy is a CounterStrikeSharp plugin for running CS2 matches, scrims, pugs and p
 - **Server hosting:** round backups with a restore picker in `.ma`, CSTV demo checks, workshop maps, and optional shutdown when a series ends or the server is empty.
 - **Players vs bots:** a match config can put a bot team against an open team of humans.
 
+## Used by
+
+This fork runs in production at:
+
+- [FSHOST.me](https://fshost.me/): game-server hosting.
+- [Esportligaen](https://esportligaen.dk/): Danish esports league.
+
 ## Install
 
 1. Install [CounterStrikeSharp](https://github.com/roflmuffin/CounterStrikeSharp) on the server.
