@@ -3073,7 +3073,6 @@ namespace MatchZy
             currentMapFinished = true;
 
             // Get restart delay from server config (no GOTV broadcast delay needed)
-            // With tv_record_immediate 1, demo writes in real-time, no flush delay needed
             int restartDelay = _cvMatchRestartDelay?.GetPrimitiveValue<int>() ?? 25;
 
             int currentMapNumber = matchConfig.CurrentMapNumber;
