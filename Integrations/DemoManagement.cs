@@ -447,8 +447,7 @@ namespace MatchZy
 
             activeDemoFile = tempDemoPath;
             string recordArg = CsgoPathArg(tempDemoPath);
-            // tv_record_immediate is the server's own setting (config.cfg ships it as 1); it is not
-            // forced here, so a server can choose 0.
+            // tv_record_immediate is the server's own setting (its CSTV cfg); MatchZy does not send it.
             Server.ExecuteCommand($"tv_record {recordArg}");
             isDemoRecording = true;
             demoRecordingStartedAt = DateTime.UtcNow;
