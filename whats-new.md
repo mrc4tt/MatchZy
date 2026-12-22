@@ -2,6 +2,15 @@
 
 A short summary of each release. The [full changelog](changelog.md) has the details and background for every change.
 
+## 1.0.35 <small>December 22, 2026</small>
+
+!!! warning "Action needed"
+    - MatchZy no longer sets `tv_record_immediate`. If you want the demo written to disk while the match runs (and not held back by `tv_delay`), put `tv_record_immediate 1` in your own server cfg, for example the one that holds your CSTV settings.
+
+- **New:** `matchzy_demo_status` / `.demostatus` for admins: whether MatchZy is recording right now, the demo file, its size, how long it has been recording and `tv_delay`.
+- **Changed:** The server log says `[Demo] RECORDING: <file>` when a recording is confirmed on disk and `[Demo] STOPPED: <file> (<size>, <length>)` when it ends.
+- **Changed:** When the demo watchdog restarts a stalled recording, the chat says so.
+
 ## 1.0.34 <small>December 16, 2026</small>
 
 - **New:** `.ma` -> **Quick start**: start a match, a scrim or practice with one pick, each with a chat line that says what happens next.
