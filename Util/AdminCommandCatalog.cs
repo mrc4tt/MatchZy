@@ -46,6 +46,7 @@ namespace MatchZy
             new("Setup", ".status / .mstatus", "Match status: phase, score, who is not ready, setup problems", "css_matchstatus", PermConfig),
             new("Control", ".sidedecision <stay|switch|ct|t>", "Decide the side choice after the knife round", "css_sidedecision", PermConfig),
             new("Setup", ".doctor", "Check the server setup (launch options, CSTV, gamedata, database)", "css_doctor", PermConfig),
+            new("Setup", ".demostatus", "Whether the match is being recorded: demo file, size, length, tv_delay", "css_demostatus", PermConfig),
             new("Setup", ".skipveto / .sv", "Skip current veto phase", "css_skipveto", PermConfig),
             new("Setup", ".team1 / .ctname <name>, .team2 / .tname <name>", "Set team names", "css_team", PermConfig),
             new("Setup", ".whitelist", "Toggle whitelist", "css_whitelist", PermConfig),

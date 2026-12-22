@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
+using CounterStrikeSharp.API.Core.Translations;
 using CounterStrikeSharp.API.Core.Attributes.Registration;
 using CounterStrikeSharp.API.Modules.Commands;
 using CounterStrikeSharp.API.Modules.Cvars;
@@ -63,6 +64,9 @@ namespace MatchZy
         // The going-live paths used to print it from tv_enable alone, so players were told the match
         // was being recorded even when the recording had already been thrown away.
         private bool demoAnnounced = false;
+
+        // When the running recording's tv_record was sent: for matchzy_demo_status and the STOPPED line.
+        private DateTime demoRecordingStartedAt = DateTime.MinValue;
 
         // One tv_enable 0/1 restart of a missing CSTV bot per demo start sequence. Pending while the
         // restart is in flight; a map change or a stopped recording cancels the deferred tv_record.
@@ -443,13 +447,10 @@ namespace MatchZy
 
             activeDemoFile = tempDemoPath;
             string recordArg = CsgoPathArg(tempDemoPath);
-            // tv_record_immediate 1 makes GOTV write the .dem while the match runs instead of buffering
-            // it, so the file is on disk (which is what the verification below checks) and survives a
-            // server crash mid-match. Only sent when the build has the convar.
-            if (ConVar.Find("tv_record_immediate") != null)
-                Server.ExecuteCommand("tv_record_immediate 1");
+            // tv_record_immediate is the server's own setting (its CSTV cfg); MatchZy does not send it.
             Server.ExecuteCommand($"tv_record {recordArg}");
             isDemoRecording = true;
+            demoRecordingStartedAt = DateTime.UtcNow;
             // Once per demo: a retry (another tv_record attempt) is the same recording for a panel.
             if (demoStartAttempts == 1)
                 PublishDemoRecordingStart(tempDemoPath);
@@ -487,7 +488,7 @@ namespace MatchZy
                     return;
                 }
 
-                Log($"[Demo] Recording confirmed on disk: {expectedDemoFile}");
+                Log($"[Demo] RECORDING: {expectedDemoFile} (confirmed on disk)");
                 AnnounceDemoStatus("matchzy.util.cstvrecording");
 
                 long sizeAtFirstCheck = 0;
@@ -679,6 +680,10 @@ namespace MatchZy
                 demoWatchdogTimer?.Kill();
                 demoWatchdogTimer = null;
                 Log($"[Demo] Watchdog: recording {expectedDemoFile} stalled mid-match - restarting into a new demo.");
+                Log($"[Demo] STOPPED: {expectedDemoFile} ({DemoSizeText(expectedDemoFile)}, {DemoDurationText()})");
+                // Announced again: the new recording gets its own "recording" / "could not be started" line.
+                PrintLocalizedToAll("matchzy.demo.restarted");
+                demoAnnounced = false;
                 // Keep the stalled file: it holds the match up to the stall and is uploaded too.
                 if (!string.IsNullOrEmpty(activeDemoFile) && !previousDemoSegments.Contains(activeDemoFile))
                     previousDemoSegments.Add(activeDemoFile);
@@ -726,6 +731,67 @@ namespace MatchZy
             PrintLocalizedToAll(key);
         }
 
+        // Size of a demo file as it is on disk right now, for log and status lines.
+        private string DemoSizeText(string demoFile)
+        {
+            try
+            {
+                string fullPath = EngineDemoPath(demoFile);
+                if (File.Exists(fullPath))
+                    return (new FileInfo(fullPath).Length / 1048576.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " MB";
+            }
+            catch { }
+            return "file not found";
+        }
+
+        private string DemoDurationText()
+        {
+            TimeSpan length = DateTime.UtcNow - demoRecordingStartedAt;
+            if (demoRecordingStartedAt == DateTime.MinValue || length < TimeSpan.Zero)
+                length = TimeSpan.Zero;
+            return $"{(int)length.TotalMinutes}:{length.Seconds:00}";
+        }
+
+        // matchzy_demo_status / .demostatus: "is this match being recorded right now". MatchZy's own
+        // state plus the file on disk, so it also answers where tv_status output cannot be read. The
+        // seconds since the last write tell a recording that was stopped behind MatchZy's back
+        // (a manual tv_stoprecord) from a running one before the watchdog notices.
+        [ConsoleCommand("matchzy_demo_status", "Shows whether MatchZy is recording a demo right now")]
+        [ConsoleCommand("css_demostatus", "Shows whether MatchZy is recording a demo right now (admin)")]
+        public void OnDemoStatusCommand(CCSPlayerController? player, CommandInfo? command)
+        {
+            if (!IsPlayerAdmin(player, "css_demostatus", "@css/config"))
+            {
+                SendPlayerNotAdminMessage(player);
+                return;
+            }
+            Action<string> reply = AdminReply(player, command);
+            string Text(string key, params object[] args) =>
+                player != null ? Localizer.ForPlayer(player, key, args) : Localizer[key, args];
+
+            int tvDelay = GetTvDelaySeconds();
+            if (isDemoRecording && !string.IsNullOrEmpty(activeDemoFile))
+            {
+                long sinceWrite = -1;
+                try
+                {
+                    string fullPath = EngineDemoPath(activeDemoFile);
+                    if (File.Exists(fullPath))
+                        sinceWrite = Math.Max(0, (long)(DateTime.UtcNow - File.GetLastWriteTimeUtc(fullPath)).TotalSeconds);
+                }
+                catch { }
+                reply(Text("matchzy.demo.status.recording", Path.GetFileName(activeDemoFile), DemoSizeText(activeDemoFile),
+                    DemoDurationText(), sinceWrite < 0 ? "?" : sinceWrite.ToString(), tvDelay));
+                return;
+            }
+
+            reply(Text("matchzy.demo.status.notrecording", tvDelay));
+            if (!IsGOTVEnabled())
+                reply(Text("matchzy.demo.notenabled"));
+            else if (!IsCstvClientPresent())
+                reply(Text("matchzy.demo.notonserver"));
+        }
+
         // The demo file map_result / the stats export should name: the current recording, or the last
         // earlier part when a watchdog restart could not start a new one. Set by StopDemoRecording.
         public string lastStoppedDemoFile = "";
@@ -747,7 +813,7 @@ namespace MatchZy
             var files = new List<string>(previousDemoSegments);
             if (!string.IsNullOrEmpty(activeDemoFile))
                 files.Add(activeDemoFile);
-            Log($"[StopDemo] tv_stoprecord - {activeDemoFile}");
+            Log($"[Demo] STOPPED: {activeDemoFile} ({DemoSizeText(activeDemoFile)}, {DemoDurationText()})");
             if (files.Count > 0)
                 PrintLocalizedToAll("matchzy.demo.saved", string.Join(", ", files.Select(f => Path.GetFileName(f))));
         }
@@ -789,7 +855,7 @@ namespace MatchZy
                 PrintLocalizedToAll(uploadURL != "" ? "matchzy.demo.savedupload" : "matchzy.demo.saved", savedNames);
                 demoWatchdogTimer?.Kill();
                 demoWatchdogTimer = null;
-                Log($"[StopDemoRecording] tv_stoprecord - {activeDemoFile}");
+                Log($"[Demo] STOPPED: {activeDemoFile} ({DemoSizeText(activeDemoFile)}, {DemoDurationText()})");
             }
 
             // Also runs when the recording is no longer active: parts left by a watchdog restart that

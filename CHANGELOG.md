@@ -2,6 +2,13 @@
 
 Based on [MatchZy](https://github.com/shobhit-pathak/MatchZy) by Shobhit Pathak, adapted for CS2 game-server hosting: remote log HTTP API, G5API compatibility, auto changelevel, advanced stats (HLTV 2.0 rating / KAST / clutch / opening duels), a coach system, a pause overhaul, and in-game admin and match-setup menus.
 
+# 1.0.35
+
+- New `matchzy_demo_status` (chat `.demostatus`) for admins: whether MatchZy is recording right now, the demo file, its size on disk, how long it has been recording, seconds since the file was last written and `tv_delay`. When it is not recording it also says if CSTV is off or the CSTV bot is not on the server. For servers where the output of `tv_status` cannot be read.
+- MatchZy no longer sets `tv_record_immediate`. It used to send `tv_record_immediate 1` at every recording start; the value is now whatever the server sets. To keep demos written to disk while the match runs, put `tv_record_immediate 1` in your own server cfg (for example the cfg that holds your CSTV settings).
+- The server log says `[Demo] RECORDING: <file>` when a recording is confirmed on disk and `[Demo] STOPPED: <file> (<size>, <length>)` when it ends. These replace `Recording confirmed on disk`, `[StopDemo] tv_stoprecord` and `[StopDemoRecording] tv_stoprecord`.
+- When the demo watchdog restarts a stalled recording, the chat says so, and the new recording gets its own "CSTV is recording this match" or "could not be started" line. A restart used to be visible in the server log only.
+
 # 1.0.34
 
 #### December 16, 2026

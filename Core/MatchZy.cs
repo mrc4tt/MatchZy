@@ -799,6 +799,7 @@ namespace MatchZy
                 { ".matchstatus", OnMatchStatusCommand },
                 { ".mstatus", OnMatchStatusCommand },
                 { ".doctor", OnDoctorCommand },
+                { ".demostatus", OnDemoStatusCommand },
                 { ".matchsetup", OnMatchSetupCommand },
             };
 
