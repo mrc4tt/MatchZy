@@ -4,6 +4,8 @@ Based on [MatchZy](https://github.com/shobhit-pathak/MatchZy) by Shobhit Pathak,
 
 # 1.0.35
 
+#### December 22, 2026
+
 - New `matchzy_demo_status` (chat `.demostatus`) for admins: whether MatchZy is recording right now, the demo file, its size on disk, how long it has been recording, seconds since the file was last written and `tv_delay`. When it is not recording it also says if CSTV is off or the CSTV bot is not on the server. For servers where the output of `tv_status` cannot be read.
 - MatchZy no longer sets `tv_record_immediate`. It used to send `tv_record_immediate 1` at every recording start; the value is now whatever the server sets. To keep demos written to disk while the match runs, put `tv_record_immediate 1` in your own server cfg (for example the cfg that holds your CSTV settings).
 - The server log says `[Demo] RECORDING: <file>` when a recording is confirmed on disk and `[Demo] STOPPED: <file> (<size>, <length>)` when it ends. These replace `Recording confirmed on disk`, `[StopDemo] tv_stoprecord` and `[StopDemoRecording] tv_stoprecord`.
