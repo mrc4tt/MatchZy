@@ -48,9 +48,10 @@ public partial class MatchZy
         if (!IsPlayerValid(player))
             return HookResult.Continue;
 
-        HashSet<CCSPlayerController> coaches = GetBodyCoaches();
-        if (player == null)
+        // Every spawn of every player in a match: no coach set is built when nobody coaches.
+        if (player == null || matchzyTeam1.coach.Count + matchzyTeam2.coach.Count == 0)
             return HookResult.Continue;
+        HashSet<CCSPlayerController> coaches = GetBodyCoaches();
         if (!coaches.Contains(player))
         {
             // Real player spawning while a coach is on: the coach body is a 6th team member, so
@@ -1227,12 +1228,21 @@ public partial class MatchZy
             }
             float now = Server.CurrentTime;
             HashSet<CCSPlayerController> coaches = GetAllCoaches();
+            // One walk over the entities and one player list for the whole pass: every HoldsBomb /
+            // IsBombCarried below used to do its own (about six walks per pass with a bomb on the
+            // ground). Nothing in this pass creates or removes a C4 before the last read of the list.
+            var c4s = _stuckBombC4s;
+            c4s.Clear();
+            foreach (var found in Utilities.FindAllEntitiesByDesignerName<CBasePlayerWeapon>("weapon_c4"))
+                if (found != null && found.IsValid)
+                    c4s.Add(found);
+            var players = TickPlayers();
             // A live coach holding the bomb, however they got it: pass it to the nearest player now,
             // long before the freezetime kill could drop it. Runs in every match phase, pauses
             // included, since the coach can be handed the bomb at any round start.
             foreach (var coach in coaches)
             {
-                if (IsPlayerValid(coach) && coach.PawnIsAlive && coach.TeamNum == (int)CsTeam.Terrorist && HoldsBomb(coach))
+                if (IsPlayerValid(coach) && coach.PawnIsAlive && coach.TeamNum == (int)CsTeam.Terrorist && HoldsBomb(coach, c4s))
                 {
                     HandOffCoachBomb(coach, "CheckStuckBomb");
                     return;
@@ -1243,20 +1253,20 @@ public partial class MatchZy
                 stuckBombSince.Clear();
                 return;
             }
-            foreach (var c4 in Utilities.FindAllEntitiesByDesignerName<CBasePlayerWeapon>("weapon_c4"))
+            foreach (var c4 in c4s)
             {
                 if (c4 == null || !c4.IsValid || c4.AbsOrigin == null || IsBombKillQueued(c4))
                     continue;
-                if (IsBombCarried(c4))
+                if (IsBombCarried(c4, players))
                 {
                     stuckBombSince.Remove(c4.Index);
                     continue;
                 }
                 var b = c4.AbsOrigin;
                 CCSPlayerController? onIt = null;
-                foreach (var p in Utilities.GetPlayers())
+                foreach (var p in players)
                 {
-                    if (!IsPlayerValid(p) || coaches.Contains(p) || p.TeamNum != (int)CsTeam.Terrorist || !p.PawnIsAlive || HoldsBomb(p))
+                    if (!IsPlayerValid(p) || coaches.Contains(p) || p.TeamNum != (int)CsTeam.Terrorist || !p.PawnIsAlive || HoldsBomb(p, c4s))
                         continue;
                     if (p.Slot == lastBombDropperSlot && now - lastBombDropTime < 3.0f)
                         continue;
@@ -1375,9 +1385,9 @@ public partial class MatchZy
     // True when a live player really has this C4 in their inventory. The owner handle alone is not
     // enough: a bomb dropped from a dead coach was seen still pointing at the coach, lying on the
     // ground with only its light showing and impossible to pick up.
-    private static bool IsBombCarried(CBasePlayerWeapon c4)
+    private static bool IsBombCarried(CBasePlayerWeapon c4, List<CCSPlayerController>? players = null)
     {
-        foreach (var p in Utilities.GetPlayers())
+        foreach (var p in players ?? Utilities.GetPlayers())
         {
             if (p == null || !p.IsValid || !p.PawnIsAlive)
                 continue;
@@ -1394,7 +1404,11 @@ public partial class MatchZy
         return false;
     }
 
-    private static bool HoldsBomb(CCSPlayerController player) => FindHeldBomb(player) != null;
+    // c4s: the weapon_c4 entities the caller collected in this same pass (CheckStuckBomb); null
+    // = look them up here.
+    private static bool HoldsBomb(CCSPlayerController player, List<CBasePlayerWeapon>? c4s = null) => FindHeldBomb(player, c4s) != null;
+
+    private readonly List<CBasePlayerWeapon> _stuckBombC4s = new();
 
     // C4 entities already sent "Kill", by entity handle (index + serial, so a new entity that reuses
     // the slot is not mistaken for it). Several paths hand a coach's bomb on (the given_c4 retries,
@@ -1421,7 +1435,7 @@ public partial class MatchZy
     // The C4 a player carries. The inventory list is checked first; a coach was seen carrying the
     // bomb (it dropped on the freezetime kill) while it was not found there, so every C4 whose
     // owner is this player's pawn counts as well.
-    private static CBasePlayerWeapon? FindHeldBomb(CCSPlayerController player)
+    private static CBasePlayerWeapon? FindHeldBomb(CCSPlayerController player, List<CBasePlayerWeapon>? c4s = null)
     {
         var pawn = player.PlayerPawn.Value;
         if (pawn == null || !pawn.IsValid)
@@ -1436,7 +1450,7 @@ public partial class MatchZy
                     return w;
             }
         }
-        foreach (var c4 in Utilities.FindAllEntitiesByDesignerName<CBasePlayerWeapon>("weapon_c4"))
+        foreach (var c4 in c4s ?? Utilities.FindAllEntitiesByDesignerName<CBasePlayerWeapon>("weapon_c4"))
         {
             if (c4 != null && c4.IsValid && !IsBombKillQueued(c4) && c4.OwnerEntity.IsValid && c4.OwnerEntity.Index == pawn.Index)
                 return c4;
@@ -1958,7 +1972,7 @@ public partial class MatchZy
                 outData[entry.Key.ToString()] = positions;
             }
 
-            string json = JsonSerializer.Serialize(outData, new JsonSerializerOptions { WriteIndented = true });
+            string json = JsonSerializer.Serialize(outData, JsonIndented);
             File.WriteAllText(path, json);
             Log($"[SaveCoachSpawnsFile] Wrote coach spawns for {Server.MapName} to {path}");
             return true;

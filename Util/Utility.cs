@@ -272,7 +272,7 @@ namespace MatchZy
                 try
                 {
                     Dictionary<string, string> template = new() { { "STEAM_ID_64_HERE", "" } };
-                    File.WriteAllText(filePath, JsonSerializer.Serialize(template, new JsonSerializerOptions { WriteIndented = true }));
+                    File.WriteAllText(filePath, JsonSerializer.Serialize(template, JsonIndented));
                     Log($"[LoadAdmins] No admins.json found - created a template at '{filePath}'.");
                 }
                 catch (Exception e)
@@ -675,7 +675,7 @@ namespace MatchZy
             // Clear the fake-warmup flag without resetting its convars - the next mode's cfg
             // (e.g. prac.cfg) sets round conditions / respawn itself, so it defines the final state.
             _fakeWarmupActive = false;
-            var p = Utilities.FindAllEntitiesByDesignerName<CCSGameRulesProxy>("cs_gamerules").FirstOrDefault();
+            var p = GetGameRulesProxy();
             if (p?.GameRules == null)
                 return;
             p.GameRules.GameRestart = false;
@@ -700,7 +700,7 @@ namespace MatchZy
             Server.ExecuteCommand("mp_ignore_round_win_conditions 0; mp_respawn_on_death_ct 0; mp_respawn_on_death_t 0");
             try
             {
-                var proxy = Utilities.FindAllEntitiesByDesignerName<CCSGameRulesProxy>("cs_gamerules").FirstOrDefault();
+                var proxy = GetGameRulesProxy();
                 var gr = proxy?.GameRules;
                 if (gr == null)
                     return;
@@ -957,7 +957,7 @@ namespace MatchZy
                 //    now). Technique from Ghost23161/FlashingHtmlHudFix. One SetStateChanged on
                 //    m_pGameRules (not a specific field - that fails offset resolution) covers both.
                 if (_readyProxy == null || !_readyProxy.IsValid)
-                    _readyProxy = Utilities.FindAllEntitiesByDesignerName<CCSGameRulesProxy>("cs_gamerules").FirstOrDefault();
+                    _readyProxy = GetGameRulesProxy();
                 var gr = _readyProxy?.GameRules;
                 if (gr != null)
                 {
@@ -1473,7 +1473,7 @@ namespace MatchZy
             try
             {
                 var rules = GetGameRules();
-                var proxy = Utilities.FindAllEntitiesByDesignerName<CCSGameRulesProxy>("cs_gamerules").FirstOrDefault();
+                var proxy = GetGameRulesProxy();
                 // No game rules during a map change or shutdown: the delayed wipes can land there,
                 // and there is nothing to wipe, so skip without logging.
                 if (rules == null || proxy == null)
@@ -1954,7 +1954,7 @@ namespace MatchZy
         {
             try
             {
-                var proxy = Utilities.FindAllEntitiesByDesignerName<CCSGameRulesProxy>("cs_gamerules").FirstOrDefault();
+                var proxy = GetGameRulesProxy();
                 var rules = GetGameRules();
                 if (proxy == null || rules == null)
                     return;
@@ -2973,9 +2973,7 @@ namespace MatchZy
         // Nudge the game to re-push team/clan names to all clients this tick.
         private void PokeClanNameRefresh()
         {
-            var gameRules = Utilities
-                .FindAllEntitiesByDesignerName<CCSGameRulesProxy>("cs_gamerules")
-                .FirstOrDefault();
+            var gameRules = GetGameRulesProxy();
             if (gameRules?.GameRules == null)
                 return;
 
@@ -3765,6 +3763,8 @@ namespace MatchZy
                 }
                 else
                 {
+                    if (player != null)
+                        ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.pause.spectator"));
                     return;
                 }
 
@@ -4132,7 +4132,7 @@ namespace MatchZy
             bool inWarmup = true;
             try
             {
-                var proxy = Utilities.FindAllEntitiesByDesignerName<CCSGameRulesProxy>("cs_gamerules").FirstOrDefault();
+                var proxy = GetGameRulesProxy();
                 if (proxy?.GameRules != null)
                     inWarmup = proxy.GameRules.WarmupPeriod;
             }
@@ -4984,13 +4984,17 @@ namespace MatchZy
         // Returns null when the cs_gamerules entity is momentarily absent (map /
         // round / phase transitions). The old .First() threw InvalidOperationException
         // there, crashing the server mid-match. Callers MUST null-check.
-        public CCSGameRules? GetGameRules()
+        public CCSGameRules? GetGameRules() => GetGameRulesProxy()?.GameRules;
+
+        // The proxy entity itself, for callers that network a change (SetStateChanged takes the
+        // proxy). Same cache as GetGameRules; null while the entity is absent.
+        public CCSGameRulesProxy? GetGameRulesProxy()
         {
             if (_gameRulesProxy != null && _gameRulesProxy.IsValid)
-                return _gameRulesProxy.GameRules;
+                return _gameRulesProxy;
 
             _gameRulesProxy = Utilities.FindAllEntitiesByDesignerName<CCSGameRulesProxy>("cs_gamerules").FirstOrDefault();
-            return _gameRulesProxy?.GameRules;
+            return _gameRulesProxy;
         }
 
         // -1 when gamerules absent (no real phase is negative), so callers comparing

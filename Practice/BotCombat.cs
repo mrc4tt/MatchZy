@@ -31,6 +31,11 @@ namespace MatchZy
         private readonly HashSet<int> botsEngaged = new();
         private readonly List<Vector> activeSmokeCenters = new();
         private float nextSmokeRefreshTime;
+        private float nextSmokeScanTime;
+        // Never written to after construction.
+        private readonly Vector _botZeroVelocity = new(0, 0, 0);
+        private readonly QAngle _botAimAngle = new(0, 0, 0);
+        private readonly List<uint> smokeProjectileHandles = new();
         // Whether the awake-AI convars are applied. AddBot puts the AI back to sleep for every new
         // bot, so the tick re-applies them once the spawn is done.
         private bool botAiAwake;
@@ -119,6 +124,8 @@ namespace MatchZy
             botLastAim.Clear();
             activeSmokeCenters.Clear();
             nextSmokeRefreshTime = 0.0f;
+            nextSmokeScanTime = 0.0f;
+            smokeProjectileHandles.Clear();
             nextBotUtilityStripTime = 0.0f;
         }
 
@@ -177,7 +184,7 @@ namespace MatchZy
                 var smokes = RefreshSmokeCenters();
                 // Living T/CT pawns, collected once per tick for every bot's target search.
                 tickTargets.Clear();
-                foreach (var candidate in Utilities.GetPlayers())
+                foreach (var candidate in TickPlayers())
                 {
                     if (candidate == null || !candidate.IsValid || candidate.IsHLTV || !candidate.PawnIsAlive)
                         continue;
@@ -216,7 +223,7 @@ namespace MatchZy
                         SetBotAttacking(bot, botState, false);
                         botReactionStates.Remove(uid);
                         if (!jiggling)
-                            pawn.Teleport(anchor.PlayerPosition, null, new Vector(0, 0, 0));
+                            pawn.Teleport(anchor.PlayerPosition, null, _botZeroVelocity);
                         continue;
                     }
 
@@ -236,17 +243,21 @@ namespace MatchZy
                     bool visible = wasCurrentEnemy && botState.IsEnemyVisible
                         && !IsSightLineSmoked(eye.X, eye.Y, eye.Z, tx, ty, tz, smokes);
 
+                    // Scratch objects (as the jiggle tick does): Teleport copies the values.
+                    _botAimAngle.X = 0;
+                    _botAimAngle.Y = yaw;
+                    _botAimAngle.Z = 0;
                     if (visible)
                     {
                         // Stand still where it is (also mid-jiggle) and face the target.
                         botsEngaged.Add(uid);
-                        pawn.Teleport(jiggling ? null : anchor.PlayerPosition, new QAngle(0, yaw, 0), new Vector(0, 0, 0));
+                        pawn.Teleport(jiggling ? null : anchor.PlayerPosition, _botAimAngle, _botZeroVelocity);
                     }
                     else
                     {
                         botsEngaged.Remove(uid);
                         if (!jiggling)
-                            pawn.Teleport(anchor.PlayerPosition, new QAngle(0, yaw, 0), new Vector(0, 0, 0));
+                            pawn.Teleport(anchor.PlayerPosition, _botAimAngle, _botZeroVelocity);
                     }
                     // setang is a client command per bot: only send it when the aim actually moved.
                     if (!botLastAim.TryGetValue(uid, out var lastAim)
@@ -338,11 +349,24 @@ namespace MatchZy
         {
             if (Server.CurrentTime < nextSmokeRefreshTime)
                 return activeSmokeCenters;
-            nextSmokeRefreshTime = Server.CurrentTime + BotSmokeRefreshSeconds;
-            activeSmokeCenters.Clear();
-            foreach (var smoke in Utilities.FindAllEntitiesByDesignerName<CSmokeGrenadeProjectile>("smokegrenade_projectile"))
+            float now = Server.CurrentTime;
+            nextSmokeRefreshTime = now + BotSmokeRefreshSeconds;
+            // The walk over every entity (a native name read each) runs once a second and only
+            // collects the smoke projectiles; whether each has bloomed is read from its handle on
+            // the passes between. A smoke flies for longer than that before it blooms.
+            if (now >= nextSmokeScanTime || now < nextSmokeScanTime - 1.0f)
             {
-                if (!smoke.IsValid || !smoke.DidSmokeEffect)
+                nextSmokeScanTime = now + 1.0f;
+                smokeProjectileHandles.Clear();
+                foreach (var found in Utilities.FindAllEntitiesByDesignerName<CSmokeGrenadeProjectile>("smokegrenade_projectile"))
+                    if (found.IsValid)
+                        smokeProjectileHandles.Add(found.EntityHandle.Raw);
+            }
+            activeSmokeCenters.Clear();
+            foreach (uint raw in smokeProjectileHandles)
+            {
+                var smoke = new CHandle<CSmokeGrenadeProjectile>(raw).Value;
+                if (smoke == null || !smoke.IsValid || !smoke.DidSmokeEffect)
                     continue;
                 Vector c = smoke.SmokeDetonationPos;
                 activeSmokeCenters.Add(new Vector(c.X, c.Y, c.Z));
@@ -388,16 +412,25 @@ namespace MatchZy
             movement.ForwardMove = 0.0f;
             movement.LeftMove = 0.0f;
             movement.UpMove = 0.0f;
+            if (_noBotAnimationState)
+                return;
             try
             {
                 // Without this the legs keep playing the walk animation in place.
                 ResetBotMoveAnimation(movement);
             }
+            catch (Exception e) when (e is TypeLoadException or MissingMemberException)
+            {
+                // Older CounterStrikeSharp builds have no CCSPlayerAnimationState: skip the cosmetic
+                // part from now on, not with a throw per bot per tick.
+                _noBotAnimationState = true;
+            }
             catch
             {
-                // Older CounterStrikeSharp builds have no CCSPlayerAnimationState: skip the cosmetic part.
             }
         }
+
+        private static bool _noBotAnimationState;
 
         // Own NoInlining method: on a CounterStrikeSharp build without CCSPlayerAnimationState only
         // this call fails (caught above), not the JIT of the whole locomotion reset.

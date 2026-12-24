@@ -140,7 +140,7 @@ namespace MatchZy
                     StopPracticeRegenTimer();
                     return;
                 }
-                foreach (var p in Utilities.GetPlayers())
+                foreach (var p in TickPlayers())
                 {
                     if (p == null || !p.IsValid || p.IsHLTV || !p.PawnIsAlive || !p.UserId.HasValue)
                         continue;

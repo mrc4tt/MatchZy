@@ -22,6 +22,7 @@
     "matchzy.pause.onlyadmincanunpause": "Maç bir {red}admin{default} tarafından durduruldu, bu yüzden sadece bir admin devam ettirebilir.",
     "matchzy.pause.pausedbecauserestore": "Round geri yüklemesi nedeniyle maç durduruldu. Devam etmek için iki takım da {green}.unpause{silver} yazmalı.",
     "matchzy.pause.techpausenotenabled": "Teknik mola aktif değil.",
+    "matchzy.pause.spectator": "Bir takımda değilsin, bu yüzden maçı duraklatamaz veya devam ettiremezsin.",
     "matchzy.pause.notechpauseleft": "{green}{0}{silver} takımının teknik molası kalmadı!",
     "matchzy.pause.ispaused": "Maç durduruldu!",
     "matchzy.pause.duringhalftime": "Bu komutu devre arasında kullanamazsın.",

@@ -22,6 +22,7 @@
     "matchzy.pause.onlyadmincanunpause": "Le match a été mis en pause par un {red}admin{default}, seul un admin peut le reprendre.",
     "matchzy.pause.pausedbecauserestore": "Le match a été mis en pause suite à la restauration d'une manche. Les deux équipes doivent taper {green}.unpause{silver} pour continuer.",
     "matchzy.pause.techpausenotenabled": "La pause technique n'est pas activée.",
+    "matchzy.pause.spectator": "Vous n'êtes dans aucune équipe, vous ne pouvez donc ni mettre en pause ni reprendre le match.",
     "matchzy.pause.notechpauseleft": "{green}{0}{silver} n'a plus de pauses techniques !",
     "matchzy.pause.ispaused": "Le match a été mis en pause !",
     "matchzy.pause.duringhalftime": "Tu ne peux pas utiliser cette commande pendant la mi-temps.",

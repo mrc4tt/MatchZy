@@ -547,6 +547,7 @@ namespace MatchZy
                 {
                     // A spectator or unassigned player cannot unpause. The server console (null)
                     // falls through as "Admin" and unpauses, as the comment above says.
+                    PrintToPlayerChat(player, Localizer.ForPlayer(player, "matchzy.pause.spectator"));
                     return;
                 }
 

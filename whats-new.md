@@ -2,6 +2,17 @@
 
 A short summary of each release. The [full changelog](changelog.md) has the details and background for every change.
 
+## 1.0.36 <small>December 24, 2026</small>
+
+- **Changed:** Less work per server tick and per `player_hurt` / `player_blind` event, most of it outside live rounds and in practice mode.
+- **Changed:** `.botshoot` looks for smoke grenades once a second instead of ten times a second.
+- **Changed:** Remote log: live events older than 10 seconds are dropped from the send queue, so a slow receiver no longer delays `round_end` and `map_result`.
+- **Changed:** `.shownades`, `.nextnade` and `.prevnade` no longer re-read the lineup files on every use.
+- **Changed:** A bare `.restore`, `.rr <seconds>` outside a dryrun, `.tech` outside a live match, pause commands from a spectator and lineup commands on an unreadable `savednades.json` now answer instead of doing nothing.
+- **Changed:** The restore menu no longer reads every backup file each time it is opened.
+- **Fixed:** `.find` froze the server for a moment at the end of every search; that work now runs a few milliseconds per tick.
+- **Fixed:** A player who disconnected with `.showrec` on left the path's beams on the map until practice ended.
+
 ## 1.0.35 <small>December 22, 2026</small>
 
 !!! warning "Action needed"

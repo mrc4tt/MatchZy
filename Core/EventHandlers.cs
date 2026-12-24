@@ -729,9 +729,12 @@ public partial class MatchZy
     {
         try
         {
+            TrackSpectatorCoachC4(entity);
             if (!isPractice || entity == null || entity.Entity == null)
                 return;
-            if (!Constants.ProjectileTypeMap.ContainsKey(entity.Entity.DesignerName))
+            // Looked up once, here: the name is a native string read, and a frame later the
+            // entity may be gone.
+            if (!Constants.ProjectileTypeMap.TryGetValue(entity.Entity.DesignerName, out var spawnedNadeType))
                 return;
             int spawnTick = Server.TickCount;
 
@@ -776,7 +779,7 @@ public partial class MatchZy
                             position = new(initPos.X, initPos.Y, initPos.Z);
                     }
                     Vector angularVelocity = new(projectile.AngVelocity.X, projectile.AngVelocity.Y, projectile.AngVelocity.Z);
-                    string nadeType = Constants.ProjectileTypeMap[entity.Entity.DesignerName];
+                    string nadeType = spawnedNadeType;
                     // .savelast: what kind of throw this was and where it started.
                     OnThrowWatchThrow(player, nadeType);
                     if (finderArmed.Count > 0)
@@ -1006,12 +1009,14 @@ public partial class MatchZy
             return;
         try
         {
-            if (entity == null || !entity.IsValid)
+            // Index first: this runs for every entity removed in practice (hundreds at a round
+            // restart), and the name is a native string read.
+            if (molotovProjectileThrows.Count == 0 || entity == null || !entity.IsValid)
+                return;
+            if (!molotovProjectileThrows.TryGetValue((int)entity.Index, out var thrown))
                 return;
             string designerName = entity.DesignerName;
             if (designerName != "molotov_projectile" && designerName != "incendiary_projectile")
-                return;
-            if (!molotovProjectileThrows.TryGetValue((int)entity.Index, out var thrown))
                 return;
             molotovProjectileThrows.Remove((int)entity.Index);
 

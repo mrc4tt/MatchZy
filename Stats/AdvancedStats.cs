@@ -534,7 +534,7 @@ public partial class MatchZy
 
         // Bots are not in playerData, but a living bot is still an opponent (or a teammate): leaving
         // them out reported a 1v1 against a full bot side, or a "clutch" with a bot still alive.
-        foreach (var bot in Utilities.GetPlayers())
+        foreach (var bot in TickPlayers())
         {
             if (bot == null || !bot.IsValid || !bot.IsBot || bot.IsHLTV)
                 continue;
@@ -560,12 +560,12 @@ public partial class MatchZy
 
         if (aliveT == 1 && aliveCT > 0)
         {
-            clutcher = Utilities.GetPlayers().FirstOrDefault(p => p != null && p.IsValid && !p.IsHLTV && TracksAdvancedStats(p) && !IsMatchCoach(p) && p.TeamNum == (int)CsTeam.Terrorist && p.PlayerPawn?.Value != null && p.PlayerPawn.Value.Health > 0);
+            clutcher = TickPlayers().FirstOrDefault(p => p != null && p.IsValid && !p.IsHLTV && TracksAdvancedStats(p) && !IsMatchCoach(p) && p.TeamNum == (int)CsTeam.Terrorist && p.PlayerPawn?.Value != null && p.PlayerPawn.Value.Health > 0);
             opponents = aliveCT;
         }
         else if (aliveCT == 1 && aliveT > 0)
         {
-            clutcher = Utilities.GetPlayers().FirstOrDefault(p => p != null && p.IsValid && !p.IsHLTV && TracksAdvancedStats(p) && !IsMatchCoach(p) && p.TeamNum == (int)CsTeam.CounterTerrorist && p.PlayerPawn?.Value != null && p.PlayerPawn.Value.Health > 0);
+            clutcher = TickPlayers().FirstOrDefault(p => p != null && p.IsValid && !p.IsHLTV && TracksAdvancedStats(p) && !IsMatchCoach(p) && p.TeamNum == (int)CsTeam.CounterTerrorist && p.PlayerPawn?.Value != null && p.PlayerPawn.Value.Health > 0);
             opponents = aliveT;
         }
 
@@ -789,7 +789,7 @@ public partial class MatchZy
             string statsFilename = Path.GetFileNameWithoutExtension(demoFilename) + "_stats.json";
             string statsPath = Path.Combine(statsDirectory, statsFilename);
 
-            var options = new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+            var options = JsonIndentedCamel;
 
             string json = JsonSerializer.Serialize(matchStats, options);
             await File.WriteAllTextAsync(statsPath, json);

@@ -22,6 +22,7 @@
     "matchzy.pause.onlyadmincanunpause": "Ndeshja u ndërpre nga një admin, vetëm një admin mund të heqë ndërprerjen.",
     "matchzy.pause.pausedbecauserestore": "Ndeshja është ndërprerë për shkak të një rikthimi të raundit. Të dyja skuadrat duhet të shkruajnë {green}.unpause{silver} për të vazhduar.",
     "matchzy.pause.techpausenotenabled": "Ndërprerja teknike nuk është e aktivizuar.",
+    "matchzy.pause.spectator": "Nuk je në një ekip, prandaj nuk mund ta ndalosh ose ta vazhdosh ndeshjen.",
     "matchzy.pause.notechpauseleft": "{green}{0}{silver} nuk ka më ndërprerje teknike të mbetura!",
     "matchzy.pause.ispaused": "Ndeshja është ndërprerë!",
     "matchzy.pause.duringhalftime": "Nuk mund ta përdorni këtë komandë gjatë pushimit të pjesës së parë.",

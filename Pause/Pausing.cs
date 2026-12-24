@@ -76,7 +76,11 @@ public partial class MatchZy
     {
 #pragma warning disable CS0162 // Unreachable code detected
         if (!isMatchLive)
+        {
+            if (player != null)
+                ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.backupmsg.matchnotlive"));
             return;
+        }
 
         if (player == null)
         {
@@ -109,7 +113,10 @@ public partial class MatchZy
         }
 
         if (player.Team == CsTeam.Spectator || player.Team == CsTeam.None)
+        {
+            ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.pause.spectator"));
             return;
+        }
 
         if (!techPauseEnabled.Value && player != null)
         {
@@ -119,7 +126,10 @@ public partial class MatchZy
 
         // Get5 rules (matchzy_tech_pause_mode 1): 0 = unlimited. Otherwise 0 disables tech pauses.
         if (maxTechPausesAllowed.Value <= 0 && !Get5TechPauseMode)
+        {
+            ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.pause.techpausenotenabled"));
             return;
+        }
 
         if (!reverseTeamSides.ContainsKey("CT") || !reverseTeamSides.ContainsKey("TERRORIST"))
         {

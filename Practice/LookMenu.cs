@@ -232,7 +232,7 @@ namespace MatchZy
                 Server.NextFrame(RedrawLostPracticeMarkers);
             // The marks are there without anyone asking (once per player and map; .hidenades stays off).
             if (tick % 64 == 0)
-                foreach (var player in Utilities.GetPlayers())
+                foreach (var player in TickPlayers())
                 {
                     if (player == null || !player.IsValid || player.IsBot || !player.PawnIsAlive || player.TeamNum < 2
                         || !nadeAutoShown.Add(player.SteamID) || _nadeViewers.Contains(player.SteamID))
@@ -269,13 +269,16 @@ namespace MatchZy
             // What the player aims at, by name, a few times a second.
             if (!grenadeLibraryActive || tick % 6 != 0)
                 return;
-            foreach (var player in Utilities.GetPlayers())
+            foreach (var player in TickPlayers())
             {
                 if (player == null || !player.IsValid || player.IsBot || !player.PawnIsAlive || !_nadeViewers.Contains(player.SteamID)
                     || LookMenuOpen(player.Slot) || drawSessions.ContainsKey(player.Slot))
                     continue;
                 int gi = AimedGroupIndex(player);
-                if (gi >= 0 || AimedLandingSpot(player) != null)
+                // One landing pick per pass (a ray trace per candidate), not one for the test and
+                // one for the text.
+                var spot = gi >= 0 ? null : AimedLandingSpot(player);
+                if (gi >= 0 || spot != null)
                     nadeHoverTick[player.Slot] = tick; // the one box on screen is the mark's for now
                 if (gi >= 0)
                 {
@@ -286,7 +289,6 @@ namespace MatchZy
                     player.PrintToCenterAlert(Localizer.ForPlayer(player, "matchzy.pp.menu.hover", lu.Name, lu.Type, howThrown, many));
                     continue;
                 }
-                var spot = AimedLandingSpot(player);
                 if (spot != null)
                     player.PrintToCenterAlert(spot.Lineups.Count == 1
                         ? Localizer.ForPlayer(player, "matchzy.pp.menu.lands_one", spot.Lineups[0].Name)
@@ -396,7 +398,7 @@ namespace MatchZy
                         continue;
                     if (!change(slots, entry))
                         return;
-                    WriteTextAtomic(path, System.Text.Json.JsonSerializer.Serialize(all, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+                    WriteTextAtomic(path, System.Text.Json.JsonSerializer.Serialize(all, JsonIndented));
                     RefreshNadeMarkersIfActive(player);
                     return;
                 }

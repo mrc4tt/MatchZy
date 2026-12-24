@@ -13,6 +13,9 @@ namespace MatchZy
         public new void RegisterEventHandler<T>(GameEventHandler<T> handler, HookMode hookMode = HookMode.Post) where T : GameEvent
         {
             string name = typeof(T).Name;
+            // A handler that throws on every player_hurt would write a stack trace per hit:
+            // the first throw is logged, then every 100th.
+            int errors = 0;
             base.RegisterEventHandler<T>((@event, info) =>
             {
                 try
@@ -21,7 +24,8 @@ namespace MatchZy
                 }
                 catch (Exception e)
                 {
-                    Log($"[{name} FATAL] {e}");
+                    if (errors++ % 100 == 0)
+                        Log($"[{name} FATAL] {e}" + (errors > 1 ? $" (throw #{errors})" : ""));
                     return HookResult.Continue;
                 }
             }, hookMode);

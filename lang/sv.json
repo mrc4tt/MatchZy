@@ -22,6 +22,7 @@
     "matchzy.pause.onlyadmincanunpause": "Matchen har pausats av en {red}admin{default}, därför kan endast en admin avbryta pausen.",
     "matchzy.pause.pausedbecauserestore": "Matchen har pausats på grund av en återställd runda. Båda lagen måste skriva {green}.unpause{silver} för att fortsätta.",
     "matchzy.pause.techpausenotenabled": "Teknisk paus är inte aktiverad.",
+    "matchzy.pause.spectator": "Du är inte i ett lag och kan därför inte pausa eller återuppta matchen.",
     "matchzy.pause.notechpauseleft": "{green}{0}{silver} har inga tekniska pauser kvar!",
     "matchzy.pause.ispaused": "Matchen har pausats!",
     "matchzy.pause.duringhalftime": "Du kan inte använda detta kommando under halvtid.",

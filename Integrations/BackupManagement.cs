@@ -533,7 +533,7 @@ namespace MatchZy
                     string jsonContent = fileReader.ReadToEnd();
                     if (!string.IsNullOrEmpty(jsonContent))
                     {
-                        JsonSerializerOptions options = new() { AllowTrailingCommas = true };
+                        JsonSerializerOptions options = JsonLenient;
                         backupData = JsonSerializer.Deserialize<Dictionary<string, string>>(jsonContent, options) ?? new Dictionary<string, string>();
                     }
                     else
@@ -1252,7 +1252,7 @@ namespace MatchZy
             try
             {
                 var rules = GetGameRules();
-                var proxy = Utilities.FindAllEntitiesByDesignerName<CCSGameRulesProxy>("cs_gamerules").FirstOrDefault();
+                var proxy = GetGameRulesProxy();
                 if (rules != null && proxy != null && roundsPlayed >= 0)
                 {
                     var results = rules.MatchStats_RoundResults;
@@ -1322,6 +1322,9 @@ namespace MatchZy
         // WriteIndented is deliberately off: the payload is dominated by one giant escaped string
         // (valve_backup), which indentation cannot break up - it only costs a pass.
         internal static readonly JsonSerializerOptions BackupJsonOptions = new() { WriteIndented = false };
+        internal static readonly JsonSerializerOptions JsonIndented = new() { WriteIndented = true };
+        internal static readonly JsonSerializerOptions JsonLenient = new() { AllowTrailingCommas = true };
+        internal static readonly JsonSerializerOptions JsonIndentedCamel = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
         /// <summary>
         /// Round snapshot for the restore system. Split in two on purpose:
@@ -1789,7 +1792,7 @@ namespace MatchZy
                     }
                     else
                     {
-                        JsonSerializerOptions options = new() { AllowTrailingCommas = true };
+                        JsonSerializerOptions options = JsonLenient;
                         backupData = JsonSerializer.Deserialize<Dictionary<string, string>>(jsonContent, options) ?? new Dictionary<string, string>();
                     }
                 }
@@ -1908,7 +1911,7 @@ namespace MatchZy
                     Dictionary<string, string>? parsed;
                     try
                     {
-                        parsed = JsonSerializer.Deserialize<Dictionary<string, string>>(json, new JsonSerializerOptions { AllowTrailingCommas = true });
+                        parsed = JsonSerializer.Deserialize<Dictionary<string, string>>(json, JsonLenient);
                     }
                     catch (JsonException)
                     {
@@ -2152,7 +2155,7 @@ namespace MatchZy
                     return null;
                 }
 
-                JsonSerializerOptions options = new() { AllowTrailingCommas = true };
+                JsonSerializerOptions options = JsonLenient;
 
                 return JsonSerializer.Deserialize<Dictionary<string, string>>(jsonContent, options);
             }

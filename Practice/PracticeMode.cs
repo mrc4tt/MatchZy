@@ -658,7 +658,7 @@ namespace MatchZy
                     // its throw type read off the numbers instead of taken from a typed word.
                     AddLastThrowToLineup(player, savedNadesDict[playerSteamID][lineupName], nadeType, playerPos);
 
-                    string updatedJson = JsonSerializer.Serialize(savedNadesDict, new JsonSerializerOptions { WriteIndented = true });
+                    string updatedJson = JsonSerializer.Serialize(savedNadesDict, JsonIndented);
 
                     WriteTextAtomic(savednadesPath, updatedJson);
                     ShowNadeMarksAfterSave(player);
@@ -670,6 +670,7 @@ namespace MatchZy
                 catch (JsonException ex)
                 {
                     Log($"Error handling JSON: {ex.Message}");
+                    ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.prac.jsonerror"));
                 }
             }
             else
@@ -690,12 +691,9 @@ namespace MatchZy
             int count = 0;
             try
             {
-                if (File.Exists(path))
-                {
-                    var dict = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, Dictionary<string, string>>>>(ReadSavedNadesJson(path));
-                    if (dict != null && dict.TryGetValue(steamId, out var slots))
-                        count = slots.Count;
-                }
+                var dict = ReadLineupFileShared(path); // read only
+                if (dict != null && dict.TryGetValue(steamId, out var slots))
+                    count = slots.Count;
             }
             catch (Exception e)
             {
@@ -762,7 +760,7 @@ namespace MatchZy
 
                 if (deleted.Count > 0)
                 {
-                    WriteTextAtomic(savednadesPath, JsonSerializer.Serialize(savedNadesDict, new JsonSerializerOptions { WriteIndented = true }));
+                    WriteTextAtomic(savednadesPath, JsonSerializer.Serialize(savedNadesDict, JsonIndented));
                     ForgetDeletedLineups(player, deleted);
                     RefreshNadeMarkersIfActive(player);
                     ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.pm.nadesdeleted", string.Join(", ", deleted)));
@@ -775,6 +773,7 @@ namespace MatchZy
             catch (JsonException ex)
             {
                 Log($"Error handling JSON: {ex.Message}");
+                ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.prac.jsonerror"));
             }
         }
 
@@ -845,7 +844,7 @@ namespace MatchZy
                             { "Type", "Smoke" },
                         };
 
-                        string updatedJson = JsonSerializer.Serialize(savedNadesDict, new JsonSerializerOptions { WriteIndented = true });
+                        string updatedJson = JsonSerializer.Serialize(savedNadesDict, JsonIndented);
 
                         WriteTextAtomic(savednadesPath, updatedJson);
                         RefreshNadeMarkersIfActive(player);
@@ -860,6 +859,7 @@ namespace MatchZy
                 catch (JsonException ex)
                 {
                     Log($"Error handling JSON: {ex.Message}");
+                    ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.prac.jsonerror"));
                 }
             }
             else
@@ -884,6 +884,39 @@ namespace MatchZy
             string tmp = path + ".tmp";
             File.WriteAllText(tmp, text);
             File.Move(tmp, path, overwrite: true);
+            _lineupFileWrites++;
+        }
+
+        // Parsed copies of the lineup files (savednades.json, grenadelibrary.json) for the callers
+        // that only READ them: the marks of .shownades are rebuilt from these on every save, delete,
+        // viewer change and round restart, and .nextnade / .prevnade read them on every press. Each
+        // of those parsed the whole file (every owner, every map). A copy is used again while no
+        // write went through WriteTextAtomic and the file's time and size are what they were (an
+        // edit by hand or by a panel). Game thread only.
+        //
+        // The dictionary is SHARED: a caller must not change it. Everything that changes a lineup
+        // parses its own copy with ReadSavedNadesJson, as before.
+        private static int _lineupFileWrites;
+        private readonly Dictionary<string, (int Writes, DateTime Mtime, long Length, Dictionary<string, Dictionary<string, Dictionary<string, string>>> Data)> _lineupFileCache = new();
+
+        private Dictionary<string, Dictionary<string, Dictionary<string, string>>>? ReadLineupFileShared(string path)
+        {
+            var file = new FileInfo(path);
+            if (!file.Exists)
+            {
+                _lineupFileCache.Remove(path);
+                return null;
+            }
+            DateTime mtime = file.LastWriteTimeUtc;
+            long length = file.Length;
+            if (_lineupFileCache.TryGetValue(path, out var hit) && hit.Writes == _lineupFileWrites && hit.Mtime == mtime && hit.Length == length)
+                return hit.Data;
+            // A parse error goes to the caller (they all catch it), and nothing is cached.
+            _lineupFileCache.Remove(path);
+            var data = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, Dictionary<string, string>>>>(File.ReadAllText(path));
+            if (data != null)
+                _lineupFileCache[path] = (_lineupFileWrites, mtime, length, data);
+            return data;
         }
 
         private void HandleListNadesCommand(CCSPlayerController? player, string nadeFilter)
@@ -1501,9 +1534,12 @@ namespace MatchZy
                         return;
                     }
                 }
-                var hovered = new HashSet<int>();
-                var eyes = new List<(float X, float Y, float Z)>();
-                foreach (var player in Utilities.GetPlayers())
+                // Reused: this runs ten times a second for as long as the markers are shown.
+                var hovered = _spawnHoverScratch;
+                var eyes = _spawnHoverEyes;
+                hovered.Clear();
+                eyes.Clear();
+                foreach (var player in TickPlayers())
                 {
                     if (!IsHumanPlayerValid(player) || !player.UserId.HasValue)
                         continue;
@@ -3906,7 +3942,7 @@ namespace MatchZy
             if (!RequirePractice(player))
                 return;
 
-            var gameRules = Utilities.FindAllEntitiesByDesignerName<CCSGameRulesProxy>("cs_gamerules").FirstOrDefault()?.GameRules;
+            var gameRules = GetGameRulesProxy()?.GameRules;
             if (gameRules == null)
             {
                 ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.prac.breakrestorenorules"));
@@ -5298,6 +5334,9 @@ namespace MatchZy
             _nadeFollows.Remove(player.SteamID);
             _nadeFollowEnabled.Remove(player.SteamID);
             _nadeFollowLast.Remove(player.SteamID);
+            // .showrec beams only their owner sees: they stayed alive, and their CheckTransmit
+            // listener registered, until practice ended.
+            HideRecDisplay(player.SteamID);
             int slot = player.Slot;
             playerImpacts.Remove(slot);
             if (slot >= 0 && slot < _pipPreviewEnabled.Length)
@@ -5615,6 +5654,11 @@ namespace MatchZy
         // always the one E picks.
         // Reused by TargetSpawnMarkerIndex (game thread only; the hover timer calls it per player at 10 Hz).
         readonly List<(System.Numerics.Vector3 Spawn, float FloorZ)> spawnMarkerPickBuffer = new();
+        // Server tick the buffer was filled in: every player's pick in the same tick reads the
+        // same marker positions (two native reads per marker), so it is filled once per tick.
+        private int _spawnPickBufferTick = -1;
+        private readonly HashSet<int> _spawnHoverScratch = new();
+        private readonly List<(float X, float Y, float Z)> _spawnHoverEyes = new();
 
         private int TargetSpawnMarkerIndex(CCSPlayerController player)
         {
@@ -5631,12 +5675,17 @@ namespace MatchZy
             var forward = SpawnPickLogic.Forward(ang.X, ang.Y);
 
             var markers = spawnMarkerPickBuffer;
-            markers.Clear();
-            for (int i = 0; i < activeSpawnMarkers.Count; i++)
+            int pickTick = Server.TickCount;
+            if (pickTick != _spawnPickBufferTick || markers.Count != activeSpawnMarkers.Count)
             {
-                Vector sp = activeSpawnMarkers[i].PlayerPosition;
-                float floorZ = i < spawnMarkerVisuals.Count ? spawnMarkerVisuals[i].FloorZ : sp.Z;
-                markers.Add((new System.Numerics.Vector3(sp.X, sp.Y, sp.Z), floorZ));
+                _spawnPickBufferTick = pickTick;
+                markers.Clear();
+                for (int i = 0; i < activeSpawnMarkers.Count; i++)
+                {
+                    Vector sp = activeSpawnMarkers[i].PlayerPosition;
+                    float floorZ = i < spawnMarkerVisuals.Count ? spawnMarkerVisuals[i].FloorZ : sp.Z;
+                    markers.Add((new System.Numerics.Vector3(sp.X, sp.Y, sp.Z), floorZ));
+                }
             }
             int picked = SpawnPickLogic.PickMarker(new System.Numerics.Vector3(origin.X, origin.Y, origin.Z), eye, forward, markers);
             // The pick is by angle only, so a spawn behind a wall was "aimed at" too: its name

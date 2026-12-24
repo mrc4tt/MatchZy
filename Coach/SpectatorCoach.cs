@@ -103,8 +103,6 @@ public partial class MatchZy
     // Called once from Load. The tick handler returns immediately while no mode-3 coach exists.
     private void RegisterSpectatorCoachListeners()
     {
-        RegisterListener<Listeners.OnTick>(SpectatorCoachTick);
-        RegisterListener<Listeners.OnServerPostEntityThink>(SpectatorCoachCameraPostThink);
         // New map: the previous map's glow props and C4 entities are gone with it, so only forget
         // them (no Kill). The coach bomb hand-off flags are cleared too: their 1 s reset timers are
         // STOP_ON_MAPCHANGE, so a flag set just before the change would stay set on the new map and
@@ -113,6 +111,7 @@ public partial class MatchZy
         {
             _specCoachGlows.Clear();
             _specCoachC4Indices.Clear();
+            _specCoachC4Tracked = false;
             coachBombRecoveryPending = false;
             c4KillQueued.Clear();
         });
@@ -587,7 +586,11 @@ public partial class MatchZy
 
             // The coached team keeps its Team object across halftime; its side does not. Followed
             // from where the team's players are (engine), not from teamSides.
-            UpdateSpectatorCoachSide(coach, state, roundStarted: false);
+            // Every 5th pass (about twice a second): it builds the player list and looks every
+            // player up in the roster JSON. round_poststart syncs the side by itself, and a coach
+            // without a side yet is not made to wait.
+            if (_specCoachMaintainPass % 5 == 0 || SpectatorCoachSide(coach) is not (CsTeam.Terrorist or CsTeam.CounterTerrorist))
+                UpdateSpectatorCoachSide(coach, state, roundStarted: false);
             CsTeam side = SpectatorCoachSide(coach);
             int want = side == CsTeam.Terrorist || side == CsTeam.CounterTerrorist ? (int)side : 0;
             // A plain field write is not networked: without SetStateChanged the client keeps 0 and
@@ -632,17 +635,39 @@ public partial class MatchZy
         if (_specCoachTransmitHandler != null && specCoachHideEnemies.Value)
             UpdateSpectatorCoachEnemySight(now);
 
-        // Only the hide-enemies paths read the C4 list: without that option this was a walk over
-        // every entity on the server ten times a second for nothing.
-        _specCoachC4Indices.Clear();
-        if (any && specCoachHideEnemies.Value)
+        // Only the hide-enemies paths read the C4 list. A new C4 is added the moment it spawns
+        // (TrackSpectatorCoachC4, from the entity-spawned listener), so the walk over every entity
+        // on the server runs every 20th pass (about 2 s) to drop dead indices, not ten times a
+        // second. Every index is resolved and checked again where it is used.
+        if (!(any && specCoachHideEnemies.Value))
         {
+            _specCoachC4Indices.Clear();
+            _specCoachC4Tracked = false;
+        }
+        else if (!_specCoachC4Tracked || _specCoachMaintainPass % 20 == 0)
+        {
+            _specCoachC4Tracked = true;
+            _specCoachC4Indices.Clear();
             foreach (var c4 in Utilities.FindAllEntitiesByDesignerName<CBasePlayerWeapon>("weapon_c4"))
             {
                 if (c4 != null && c4.IsValid)
                     _specCoachC4Indices.Add(c4.Index);
             }
         }
+        _specCoachMaintainPass++;
+    }
+
+    private int _specCoachMaintainPass;
+    // True once the C4 list was filled by a full walk since hide-enemies came on.
+    private bool _specCoachC4Tracked;
+
+    // From the entity-spawned listener, for every entity: the cheap checks come first.
+    private void TrackSpectatorCoachC4(CEntityInstance entity)
+    {
+        if (!_specCoachC4Tracked || entity == null || !entity.IsValid || entity.DesignerName != "weapon_c4")
+            return;
+        if (!_specCoachC4Indices.Contains(entity.Index))
+            _specCoachC4Indices.Add(entity.Index);
     }
 
     private void SetSpectatorCoachCvar(bool on, bool logAfter = true)
@@ -752,7 +777,20 @@ public partial class MatchZy
                     continue;
                 }
 
-                players ??= Utilities.GetPlayers();
+                // The entity the coach is looking through is never removed, whatever team it is on
+                // (the death/freeze cam can briefly follow the killer before the camera lock fixes it).
+                uint observed = 0;
+                var obsServices = receiver.ObserverPawn.Value?.ObserverServices;
+                var observedEnt = obsServices?.ObserverTarget.Value;
+                if (observedEnt != null && observedEnt.IsValid)
+                    observed = observedEnt.Index;
+
+                FilterSpectatorCoachGlows(info, side, observed);
+                if (!specCoachHideEnemies.Value)
+                    continue;
+
+                // After the hide_enemies check: nothing above needs the player list or the mask.
+                players ??= TickPlayers();
 
                 // m_bSpottedByMask is a 64-bit set (two uint32 words) indexed by player slot: bit N set
                 // = the player in slot N currently spots this entity. "Spotted by the coached team" =
@@ -768,18 +806,6 @@ public partial class MatchZy
                     else if (slot >= 32 && slot < 64)
                         team1 |= 1u << (slot - 32);
                 }
-
-                // The entity the coach is looking through is never removed, whatever team it is on
-                // (the death/freeze cam can briefly follow the killer before the camera lock fixes it).
-                uint observed = 0;
-                var obsServices = receiver.ObserverPawn.Value?.ObserverServices;
-                var observedEnt = obsServices?.ObserverTarget.Value;
-                if (observedEnt != null && observedEnt.IsValid)
-                    observed = observedEnt.Index;
-
-                FilterSpectatorCoachGlows(info, side, observed);
-                if (!specCoachHideEnemies.Value)
-                    continue;
 
                 var transmit = info.TransmitEntities;
                 _specCoachHiddenPawns.Clear();

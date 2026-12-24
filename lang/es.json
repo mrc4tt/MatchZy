@@ -22,6 +22,7 @@
     "matchzy.pause.onlyadmincanunpause": "La partida ha sido pausada por un {red}admin{default}, por lo que solo un admin puede reanudarla.",
     "matchzy.pause.pausedbecauserestore": "La partida se ha pausado por la restauración de una ronda. Ambos equipos deben escribir {green}.unpause{silver} para continuar.",
     "matchzy.pause.techpausenotenabled": "La pausa técnica no está activada.",
+    "matchzy.pause.spectator": "No estás en un equipo, así que no puedes pausar ni reanudar la partida.",
     "matchzy.pause.notechpauseleft": "¡A {green}{0}{silver} no le quedan pausas técnicas!",
     "matchzy.pause.ispaused": "¡La partida se ha pausado!",
     "matchzy.pause.duringhalftime": "No puedes usar este comando durante el descanso.",

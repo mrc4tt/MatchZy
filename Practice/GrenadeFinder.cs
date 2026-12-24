@@ -121,6 +121,9 @@ namespace MatchZy
 
         private sealed class FinderJob
         {
+            // Set once the search is done: the rest of the work (FinishFinderJobSteps), run a
+            // slice per tick.
+            public IEnumerator<bool>? Finish;
             public int Slot;
             public Vector3 PlayerFeet;
             public List<Vector3> Candidates = new();
@@ -611,13 +614,54 @@ namespace MatchZy
 
         // The plan was calculated for another eye height than the player has on this spot: the
         // smallest change of aim that puts the landing back where it was (inside the box).
+        //
+        // 305 full flights: run in slices (TickFinderRefits), a few a tick, not all in the tick the
+        // player came to rest in. The plan is what the aim lock and the guide read every tick, so
+        // it holds a trial aim only for the length of one flight and is put back before the next
+        // step; the new eye height and aim are written at the end, and only if the player is
+        // still on this lineup.
         private void RefitFinderEyeHeight(CCSPlayerController player, CCSPlayerPawn pawn, int slot, int number, FinderResult plan, float view)
         {
             if (!finderTargets.TryGetValue(slot, out var target))
                 return;
+            finderRefits[slot] = RefitFinderEyeHeightSteps(pawn, slot, number, plan, view, target);
+        }
+
+        private readonly Dictionary<int, IEnumerator<bool>> finderRefits = new();
+        private readonly List<int> finderRefitsDone = new();
+        // On top of a running search's own budget, so smaller.
+        private const double FinderRefitTickBudgetMs = 2.0;
+
+        private void TickFinderRefits()
+        {
+            var budget = Stopwatch.StartNew();
+            finderRefitsDone.Clear();
+            foreach (var (slot, steps) in finderRefits)
+            {
+                bool more = true;
+                try
+                {
+                    while (more && budget.Elapsed.TotalMilliseconds < FinderRefitTickBudgetMs)
+                        more = steps.MoveNext();
+                }
+                catch (Exception e)
+                {
+                    FinderLog($"[Finder] refit failed: {e.GetType().Name}: {e.Message}");
+                    more = false;
+                }
+                if (!more)
+                    finderRefitsDone.Add(slot);
+                if (budget.Elapsed.TotalMilliseconds >= FinderRefitTickBudgetMs)
+                    break;
+            }
+            foreach (int slot in finderRefitsDone)
+                finderRefits.Remove(slot);
+        }
+
+        private IEnumerator<bool> RefitFinderEyeHeightSteps(CCSPlayerPawn pawn, int slot, int number, FinderResult plan, float view, FinderTarget target)
+        {
             float was = plan.EyeHeight, pitch0 = plan.Pitch, yaw0 = plan.Yaw;
             var wanted = plan.Rest;
-            plan.EyeHeight = view;
             GrenadeSimLogic.TraceFn trace = (Vector3 a, Vector3 b, out Vector3 hit, out Vector3 normal, out float fraction) =>
                 FinderGrenadeTrace(a, b, out hit, out normal, out fraction, pawn);
             float bestScore = float.MaxValue, bestPitch = pitch0, bestYaw = yaw0, bestTime = plan.FlightTime;
@@ -626,18 +670,32 @@ namespace MatchZy
             for (int ip = -30; ip <= 30; ip++)
                 for (int iy = -2; iy <= 2; iy++)
                 {
-                    plan.Pitch = Math.Clamp(pitch0 + ip * 0.05f, -89f, 89f);
-                    plan.Yaw = yaw0 + iy * 0.1f;
-                    var f = GrenadeSimLogic.Simulate(FinderLaunch(plan), trace, 20f, 1, null, FinderFuseOf(plan.Type));
+                    yield return true;
+                    // A tick may have passed: gone from the lineup, or the pawn from the server.
+                    if (!isPractice || !pawn.IsValid || !finderArmed.TryGetValue(slot, out var still) || !ReferenceEquals(still.Plan, plan)
+                        || plan.Pitch != pitch0 || plan.Yaw != yaw0)
+                        yield break;
+                    float tryPitch = Math.Clamp(pitch0 + ip * 0.05f, -89f, 89f), tryYaw = yaw0 + iy * 0.1f;
+                    GrenadeSimLogic.Flight f;
+                    try
+                    {
+                        plan.EyeHeight = view; plan.Pitch = tryPitch; plan.Yaw = tryYaw;
+                        f = GrenadeSimLogic.Simulate(FinderLaunch(plan), trace, 20f, 1, null, FinderFuseOf(plan.Type));
+                    }
+                    finally
+                    {
+                        plan.EyeHeight = was; plan.Pitch = pitch0; plan.Yaw = yaw0;
+                    }
                     if (!f.Stopped)
                         continue;
                     // Inside the box first, then nearest to the old landing, then the smallest change.
                     float score = Math.Max(0f, FinderMiss(target, f.Rest)) * 1000f + Vector3.Distance(f.Rest, wanted) + (Math.Abs(ip) + Math.Abs(iy)) * 0.01f;
                     if (score < bestScore)
                     {
-                        bestScore = score; bestPitch = plan.Pitch; bestYaw = plan.Yaw; bestRest = f.Rest; bestTime = f.Time; any = true;
+                        bestScore = score; bestPitch = tryPitch; bestYaw = tryYaw; bestRest = f.Rest; bestTime = f.Time; any = true;
                     }
                 }
+            plan.EyeHeight = view;
             plan.Pitch = bestPitch; plan.Yaw = bestYaw;
             if (any)
             {
@@ -648,7 +706,7 @@ namespace MatchZy
                 number, view, was, pitch0, yaw0, plan.Pitch, plan.Yaw, plan.Rest.X, plan.Rest.Y, plan.Rest.Z, Vector3.Distance(plan.Rest, wanted),
                 any && FinderMiss(target, plan.Rest) <= 0f ? "in the box" : "NOT in the box"), fileOnly: true);
             if (Math.Abs(plan.Pitch - pitch0) < 0.001f && Math.Abs(plan.Yaw - yaw0) < 0.001f)
-                return;
+                yield break;
             int slotNow = slot;
             Server.NextFrame(() =>
             {
@@ -1160,6 +1218,8 @@ namespace MatchZy
                 if (isPractice)
                 {
                     TickFinderAimLock();
+                    if (finderRefits.Count > 0)
+                        TickFinderRefits();
                     TickStuckWatch();
                     TickFinderAimMark();
                     TickSpotRings();
@@ -1179,7 +1239,8 @@ namespace MatchZy
                     TickFinderLive();
                 // The grenade each library viewer holds (filters their marks), whether or not
                 // any landing mark exists: without marks nothing looked it up and every type showed.
-                if (grenadeLibraryActive && Server.TickCount % 8 == 0)
+                // Only read while LandingMarksByHand is on.
+                if (LandingMarksByHand && grenadeLibraryActive && Server.TickCount % 8 == 0)
                     RefreshLandingHeld();
                 if (landingSpots.Count > 0)
                     TickLandingPick();
@@ -1212,6 +1273,12 @@ namespace MatchZy
             if (!isPractice || player == null || !player.IsValid || !finderTargets.TryGetValue(job.Slot, out var target))
             {
                 finderJob = null;
+                return;
+            }
+            // The search itself is done: its results are being checked and rated, in slices.
+            if (job.Finish != null)
+            {
+                RunFinderFinish(player, job);
                 return;
             }
             var budget = Stopwatch.StartNew();
@@ -1321,8 +1388,8 @@ namespace MatchZy
             if (job.Found.Count == 0 && !job.Here && !job.AreaStage && TryWidenFinderJob(player, job))
                 return;
 
-            finderJob = null;
-            FinishFinderJob(player, job, target);
+            job.Finish = FinishFinderJobSteps(player, job, target);
+            RunFinderFinish(player, job);
         }
 
         // One aim from one spot: a single simulated throw.
@@ -1449,7 +1516,11 @@ namespace MatchZy
         }
 
         // Simulation done: hand the best candidates to the engine test (GrenadeFinderVerify.cs).
-        private void FinishFinderJob(CCSPlayerController player, FinderJob job, FinderTarget target)
+        // Runs in slices (RunFinderFinish): the full-length flights below, and the rating of the
+        // results after them, were 200-300 simulations in the one tick the search ended in, outside
+        // its tick budget. Each "yield return" is a point the work may be put down at until the
+        // next tick; nothing between two of them leaves a result half changed.
+        private IEnumerator<bool> FinishFinderJobSteps(CCSPlayerController player, FinderJob job, FinderTarget target)
         {
             CapturePlayerLayers(job.Ignore);
             FinderLog($"[Finder] {job.Checked.Count} spots ({job.Deep.Count} fine aims around the player), {job.Found.Count} hits, {job.Near.Count} near, {job.Traces} traces, {job.Clock.Elapsed.TotalSeconds:0.0} s, start {job.StartMs:0.0} ms, slowest tick {job.MaxTickMs:0.0} ms, slowest widen {job.WidenMs:0.0} ms, slowest throw {job.SlowUnitMs:0.0} ms ({job.SlowUnit}), {job.SlowUnits} throws over 2 ms, gc {GC.CollectionCount(0) - job.Gc0}/{GC.CollectionCount(2) - job.Gc2}");
@@ -1473,10 +1544,13 @@ namespace MatchZy
                     FinderGrenadeTrace(a, b, out hit, out normal, out fraction, job.Ignore != null && job.Ignore.IsValid ? job.Ignore : null);
                 var exact = new List<FinderResult>();
                 int unfit = 0;
+                // A set: the list lookup per result was a walk over every hit, for every hit.
+                var foundSet = new HashSet<FinderResult>(job.Found);
                 foreach (var c in ordered)
                 {
-                    if (!job.Found.Contains(c))
+                    if (!foundSet.Contains(c))
                         continue;
+                    yield return true;
                     // The spot was found with a thin ray. On a slope or next to a kerb a player's
                     // box rests higher than that (seen on inferno 2026-11-17: put at the ray's
                     // height the player hung in the ground, "ground False", and could not jump).
@@ -1516,7 +1590,7 @@ namespace MatchZy
                     if (finderMulti && job.Here)
                     {
                         NextFinderType(player, job, exact);
-                        return;
+                        yield break;
                     }
                     // The player's own spot has a lineup: keep it, and look at the spots around
                     // them as well, so there is more than one place to throw from to choose
@@ -1526,12 +1600,24 @@ namespace MatchZy
                         finderCarry[job.Slot] = exact;
                         PrintToPlayerChat(player, Localizer.ForPlayer(player, "matchzy.pp.finder.here.found_more", exact.Count));
                         ContinueFinderAround(player, job.PlayerFeet, quiet: true);
-                        return;
+                        yield break;
                     }
                     if (!job.Here && finderCarry.Remove(job.Slot, out var carried))
                         exact.InsertRange(0, carried.Take(2));
+                    // Rated here, one result per step; ShowFinderResults skips what is rated.
+                    if (finderTargets.TryGetValue(job.Slot, out var rateTarget) && !(job.Here && exact.All(r => r.NoHit)))
+                    {
+                        foreach (var r in FinderResultsToRate(exact, job.PlayerFeet, job.Here).ToList())
+                        {
+                            if (r.Robust >= 0f)
+                                continue;
+                            yield return true;
+                            r.Robust = FinderRobustness(rateTarget, r, job.Here ? player.PlayerPawn?.Value : job.Ignore);
+                        }
+                        yield return true;
+                    }
                     ShowFinderResults(player, job.Slot, exact, job.PlayerFeet, job.Ignore, job.Clock.Elapsed.TotalSeconds, job.Here);
-                    return;
+                    yield break;
                 }
             }
             var candidates = new List<FinderResult>();
@@ -1556,17 +1642,17 @@ namespace MatchZy
             if (candidates.Count == 0 && job.Quick)
             {
                 player.PrintToCenterAlert(Localizer.ForPlayer(player, "matchzy.pp.finder.live.no_straight"));
-                return;
+                yield break;
             }
             if (candidates.Count == 0 && job.Here && finderMulti)
             {
                 NextFinderType(player, job, new List<FinderResult>());
-                return;
+                yield break;
             }
             if (candidates.Count == 0 && job.Here)
             {
                 ContinueFinderAround(player, job.PlayerFeet);
-                return;
+                yield break;
             }
             // Nothing in the player's own area lands in the box: on to the spots further away.
             // (Since far misses are no longer test-thrown the search stopped here and said
@@ -1574,8 +1660,19 @@ namespace MatchZy
             if (candidates.Count == 0 && !job.Here && finderCarry.Remove(job.Slot, out var own))
             {
                 PrintToPlayerChat(player, Localizer.ForPlayer(player, "matchzy.pp.finder.around.only_own"));
+                if (finderTargets.TryGetValue(job.Slot, out var ownTarget) && !own.All(r => r.NoHit))
+                {
+                    foreach (var r in FinderResultsToRate(own, job.PlayerFeet, true).ToList())
+                    {
+                        if (r.Robust >= 0f)
+                            continue;
+                        yield return true;
+                        r.Robust = FinderRobustness(ownTarget, r, player.PlayerPawn?.Value);
+                    }
+                    yield return true;
+                }
                 ShowFinderResults(player, job.Slot, own, job.PlayerFeet, job.Ignore, job.Clock.Elapsed.TotalSeconds, true);
-                return;
+                yield break;
             }
             if (candidates.Count == 0 && job.AreaStage)
             {
@@ -1583,7 +1680,7 @@ namespace MatchZy
                     PrintToPlayerChat(player, Localizer.ForPlayer(player, "matchzy.pp.finder.area.nothing_rests",
                         job.Near.Count, job.Near.Min(r => FinderMiss(target, r.Rest))));
                 ContinueFinderWide(player, job.PlayerFeet);
-                return;
+                yield break;
             }
             if (candidates.Count == 0)
             {
@@ -1593,9 +1690,49 @@ namespace MatchZy
                     : job.Near.Count > 0
                         ? Localizer.ForPlayer(player, "matchzy.pp.finder.none.checked_closest", job.Checked.Count, job.Near.Min(r => FinderMiss(target, r.Rest)))
                         : Localizer.ForPlayer(player, "matchzy.pp.finder.none.checked", job.Checked.Count));
-                return;
+                yield break;
             }
             StartFinderVerify(player, job, target, candidates);
+        }
+
+        // The results ShowFinderResults / ShowFinderHereResults rate, in their order.
+        private static IEnumerable<FinderResult> FinderResultsToRate(List<FinderResult> found, Vector3 playerFeet, bool here) =>
+            (here
+                ? found.OrderBy(r => (int)r.Kind).ThenBy(r => r.Error)
+                : found.OrderBy(r => GrenadeSimLogic.HorizontalDistance(r.Feet, playerFeet)).ThenBy(r => r.Error)).Take(24);
+
+        // One slice of a finishing search, under the same budget as the search itself. The search
+        // is not the running job while its tail runs (the tail starts follow-up searches and test
+        // throws, which need it free); between slices it is the running job again, so a second
+        // .find, the live search and the per-slot checks see a search in progress as before.
+        private void RunFinderFinish(CCSPlayerController player, FinderJob job)
+        {
+            var steps = job.Finish;
+            if (steps == null)
+                return;
+            var budget = Stopwatch.StartNew();
+            bool more = true;
+            finderJob = null;
+            try
+            {
+                while (more && budget.Elapsed.TotalMilliseconds < FinderTickBudgetMs)
+                    more = steps.MoveNext();
+            }
+            catch (Exception e)
+            {
+                FinderLog($"[Finder] search failed: {e.GetType().Name}: {e.Message}");
+                PrintToPlayerChat(player, Localizer.ForPlayer(player, "matchzy.pp.finder.search.failed"));
+                job.Finish = null;
+                return;
+            }
+            finally
+            {
+                job.MaxTickMs = Math.Max(job.MaxTickMs, budget.Elapsed.TotalMilliseconds);
+            }
+            if (more && finderJob == null)
+                finderJob = job;
+            else
+                job.Finish = null;
         }
 
         // The throw spot of a search from one position: a green box on the floor with a label, so
@@ -1702,7 +1839,7 @@ namespace MatchZy
             var hereTarget = finderTargets.TryGetValue(slot, out var ht) ? ht : null;
             if (hereTarget != null)
             {
-                foreach (var r in found.OrderBy(r => (int)r.Kind).ThenBy(r => r.Error).Take(24))
+                foreach (var r in FinderResultsToRate(found, default, here: true))
                     if (r.Robust < 0f)
                         r.Robust = FinderRobustness(hereTarget, r, player.PlayerPawn?.Value);
                 found = FinderKeepForgiving(found.Where(r => r.Robust >= 0f).ToList());
@@ -1744,7 +1881,7 @@ namespace MatchZy
             // Rated: the dozen nearest (a full simulation each, several per result).
             if (finderTargets.TryGetValue(slot, out var areaTarget))
             {
-                foreach (var r in found.OrderBy(r => GrenadeSimLogic.HorizontalDistance(r.Feet, playerFeet)).ThenBy(r => r.Error).Take(24))
+                foreach (var r in FinderResultsToRate(found, playerFeet, here: false))
                     if (r.Robust < 0f)
                         r.Robust = FinderRobustness(areaTarget, r, ignore);
                 found = FinderKeepForgiving(found.Where(r => r.Robust >= 0f).ToList());
@@ -2806,6 +2943,7 @@ namespace MatchZy
                 ClearFinderResults(slot);
             finderResults.Clear();
             finderArmed.Clear();
+            finderRefits.Clear();
             finderTracks.Clear();
             finderLive.Clear();
             finderDecoy.Clear();
@@ -2871,6 +3009,7 @@ namespace MatchZy
             finderLive.Clear();
             finderGoEntities.Clear();
             finderArmed.Clear();
+            finderRefits.Clear();
             finderTracks.Clear();
             finderGoEntities.Clear();
             finderLive.Clear();
