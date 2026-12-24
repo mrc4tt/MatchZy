@@ -22,6 +22,7 @@
     "matchzy.pause.onlyadmincanunpause": "Das Match wurde von einem {red}Admin{default} pausiert und kann daher nur von einem Admin fortgesetzt werden.",
     "matchzy.pause.pausedbecauserestore": "Das Match wurde wegen einer Rundenwiederherstellung pausiert. Beide Teams müssen {green}.unpause{silver} eingeben, um fortzufahren.",
     "matchzy.pause.techpausenotenabled": "Technische Pause ist nicht aktiviert.",
+    "matchzy.pause.spectator": "Du bist in keinem Team und kannst das Match daher nicht pausieren oder fortsetzen.",
     "matchzy.pause.notechpauseleft": "{green}{0}{silver} hat keine technischen Pausen mehr übrig!",
     "matchzy.pause.ispaused": "Das Match wurde pausiert!",
     "matchzy.pause.duringhalftime": "Du kannst diesen Befehl nicht während der Halbzeit verwenden.",

@@ -44,7 +44,7 @@ namespace MatchZy
         // Looked up a few times a second here, not in the transmit path.
         private void RefreshLandingHeld()
         {
-            foreach (var player in Utilities.GetPlayers())
+            foreach (var player in TickPlayers())
                 if (player != null && player.IsValid && !player.IsBot && _nadeViewers.Contains(player.SteamID))
                     landingHeld[player.Slot] = FinderHeldType(player);
         }
@@ -327,7 +327,7 @@ namespace MatchZy
         {
             if (landingSpots.Count == 0 || !grenadeLibraryActive || !isPractice)
                 return;
-            foreach (var player in Utilities.GetPlayers())
+            foreach (var player in TickPlayers())
             {
                 if (player == null || !player.IsValid || player.IsBot || !_nadeViewers.Contains(player.SteamID))
                     continue;
@@ -397,6 +397,8 @@ namespace MatchZy
             }
         }
 
+        private static readonly float[] LandingPickHeights = [4f, LandingIconHeight, LandingIconHeight + 16f];
+
         private LandingSpot? AimedLandingSpot(CCSPlayerController player)
         {
             var pawn = player.PlayerPawn?.Value;
@@ -415,7 +417,7 @@ namespace MatchZy
             {
                 if (heldNow != null && spot.Kind != heldNow)
                     continue; // not shown to this player: not to be picked either
-                foreach (float h in new[] { 4f, LandingIconHeight, LandingIconHeight + 16f })
+                foreach (float h in LandingPickHeights)
                 {
                     var to = new Vector3(spot.Pos.X, spot.Pos.Y, spot.Pos.Z + h) - eye;
                     float len = to.Length();

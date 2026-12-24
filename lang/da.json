@@ -22,6 +22,7 @@
     "matchzy.pause.onlyadmincanunpause": "Kampen er blevet sat på pause af en administrator, derfor kan kun en administrator genoptage den.",
     "matchzy.pause.pausedbecauserestore": "Kampen er sat på pause på grund af rundegendannelse. Begge hold skal skrive {green}.unpause{default} for at genoptage kampen.",
     "matchzy.pause.techpausenotenabled": "Tekniske pauser er ikke aktiveret.",
+    "matchzy.pause.spectator": "Du er ikke på et hold og kan derfor ikke pause eller genoptage kampen.",
     "matchzy.pause.notechpauseleft": "{green}{0}{default} har ingen flere tekniske pauser!",
     "matchzy.pause.ispaused": "Kampen er allerede på pause!",
     "matchzy.pause.duringhalftime": "Du kan ikke bruge denne kommando i halvlegen.",

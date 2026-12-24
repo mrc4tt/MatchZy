@@ -99,9 +99,6 @@ namespace MatchZy
 
         private void RegisterNadeFollowCam()
         {
-            RegisterListener<Listeners.OnTick>(OnNadeFollowTick);
-            RegisterListener<Listeners.OnTick>(OnNadeSpeedTick);
-            RegisterListener<Listeners.OnPlayerButtonsChanged>(OnNadeFollowKey);
             // .throw / .rethrow grenades skip the spawn handler (Globalname "custom").
             GrenadeThrownData.Thrown = OnPluginThrowForNadeFollow;
             RegisterLookMenu();

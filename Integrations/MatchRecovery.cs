@@ -278,7 +278,7 @@ namespace MatchZy
                     try
                     {
                         data = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(reference.FullName),
-                            new JsonSerializerOptions { AllowTrailingCommas = true });
+                            JsonLenient);
                     }
                     catch (Exception e)
                     {

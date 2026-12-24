@@ -286,7 +286,7 @@ namespace MatchZy
         // Every tick in practice (from the finder tick).
         private void TickThrowWatch()
         {
-            foreach (var player in Utilities.GetPlayers())
+            foreach (var player in TickPlayers())
             {
                 if (player == null || !player.IsValid || player.IsBot || !player.PawnIsAlive)
                     continue;
@@ -429,7 +429,7 @@ namespace MatchZy
                     { "ThrowFrom", LineupFormat.Format(release.X, release.Y, release.Z) },
                     { "Duck", thrown.DuckAmount.ToString("0.##", CultureInfo.InvariantCulture) },
                 };
-                WriteTextAtomic(path, System.Text.Json.JsonSerializer.Serialize(all, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+                WriteTextAtomic(path, System.Text.Json.JsonSerializer.Serialize(all, JsonIndented));
                 ShowNadeMarksAfterSave(player);
                 PrintToPlayerChat(player, replaces
                     ? Localizer.ForPlayer(player, "matchzy.pp.menu.savelast.replaced", name, type, info.Throw)

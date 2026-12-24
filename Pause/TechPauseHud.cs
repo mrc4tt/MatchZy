@@ -55,7 +55,7 @@ public partial class MatchZy
                 return;
             }
             if (techPauseHudProxy == null || !techPauseHudProxy.IsValid)
-                techPauseHudProxy = Utilities.FindAllEntitiesByDesignerName<CCSGameRulesProxy>("cs_gamerules").FirstOrDefault();
+                techPauseHudProxy = GetGameRulesProxy();
             var gr = techPauseHudProxy?.GameRules;
             if (gr == null)
                 return;
@@ -91,7 +91,7 @@ public partial class MatchZy
         try
         {
             if (techPauseHudProxy == null || !techPauseHudProxy.IsValid)
-                techPauseHudProxy = Utilities.FindAllEntitiesByDesignerName<CCSGameRulesProxy>("cs_gamerules").FirstOrDefault();
+                techPauseHudProxy = GetGameRulesProxy();
             var gr = techPauseHudProxy?.GameRules;
             if (gr == null || !gr.GameRestart)
                 return;

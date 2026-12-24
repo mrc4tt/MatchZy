@@ -8,11 +8,7 @@ namespace MatchZy
     // readying up changes nothing.
     public partial class MatchZy
     {
-        private void RegisterReadyUseKey()
-        {
-            RegisterListener<Listeners.OnPlayerButtonsChanged>(OnReadyUseKey);
-        }
-
+        // OnReadyUseKey runs from the one button listener in RegisterTickDispatch.
         private bool ReadyUseKeyActive()
         {
             return readyUseKey.Value && readyEnabled.Value && readyAvailable && !matchStarted

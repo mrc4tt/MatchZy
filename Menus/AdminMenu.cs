@@ -456,12 +456,47 @@ namespace MatchZy
             string backupDir = Path.Combine(Server.GameDirectory, "csgo", "MatchZyDataBackup");
             foreach (var (name, _, round) in rounds)
             {
-                var data = ParseBackupFile(Path.Combine(backupDir, name));
+                var data = BackupMenuInfo(Path.Combine(backupDir, name));
                 string score = data == null ? "" : $" | {data.GetValueOrDefault("team1_score", "0")}-{data.GetValueOrDefault("team2_score", "0")}";
                 string ago = data != null && DateTime.TryParse(data.GetValueOrDefault("timestamp", ""), out var t) ? $" | {BackupTimeAgo(player, DateTime.Now - t, false)}" : "";
                 entries.Add(new BackupMenuEntry(name, $"{M(player, "matchzy.menu.round", round)}{score}{ago}"));
             }
             return entries;
+        }
+
+        // What the restore menu shows of a backup file. The menu is opened in the middle of a match
+        // and read and parsed up to 15 backup files on every open, each with the whole round state
+        // in it. The few fields the labels need are kept per file until the file changes (a round
+        // backup is written once, then once more when the engine's own file is added to it).
+        private static readonly string[] BackupMenuFields = { "matchid", "map_name", "round", "team1_score", "team2_score", "timestamp" };
+        private readonly Dictionary<string, (DateTime Mtime, long Length, Dictionary<string, string>? Info)> _backupMenuInfo = new();
+
+        private Dictionary<string, string>? BackupMenuInfo(string path)
+        {
+            var file = new FileInfo(path);
+            if (!file.Exists)
+            {
+                _backupMenuInfo.Remove(path);
+                return null;
+            }
+            DateTime mtime = file.LastWriteTimeUtc;
+            long length = file.Length;
+            if (_backupMenuInfo.TryGetValue(path, out var hit) && hit.Mtime == mtime && hit.Length == length)
+                return hit.Info;
+            var data = ParseBackupFile(path);
+            Dictionary<string, string>? info = null;
+            if (data != null)
+            {
+                info = new Dictionary<string, string>();
+                foreach (string field in BackupMenuFields)
+                    if (data.TryGetValue(field, out var value))
+                        info[field] = value;
+            }
+            // Old matches' files are never asked for again: start over rather than grow.
+            if (_backupMenuInfo.Count >= 256)
+                _backupMenuInfo.Clear();
+            _backupMenuInfo[path] = (mtime, length, info);
+            return info;
         }
 
         // No live match: the newest backup files on disk, across all matches (crash recovery).
@@ -476,7 +511,7 @@ namespace MatchZy
                 .Take(10);
             foreach (var file in files)
             {
-                var data = ParseBackupFile(file.FullName);
+                var data = BackupMenuInfo(file.FullName);
                 if (data == null)
                     continue;
                 string ago = DateTime.TryParse(data.GetValueOrDefault("timestamp", ""), out var t) ? $" | {BackupTimeAgo(player, DateTime.Now - t, true)}" : "";

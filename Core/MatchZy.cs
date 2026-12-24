@@ -16,7 +16,7 @@ namespace MatchZy
     public partial class MatchZy : BasePlugin
     {
         public override string ModuleName => "MatchZy";
-        public override string ModuleVersion => "1.0.35";
+        public override string ModuleVersion => "1.0.36";
 
         // Shown next to the version in the load line and the version command, so a log or a
         // support question tells this fork (1.0.x) apart from the original MatchZy (0.x).
@@ -852,16 +852,14 @@ namespace MatchZy
             // m_bWarmupPeriod, NOT a server ClientPrint (verified in libserver.so: the "WARMUP"
             // string has no server xref), so no print hook can suppress it. The hook only spammed
             // the DynoHook "could not allocate trampoline" error for zero benefit.
-            RegisterListener<Listeners.OnTick>(RenderReadyPanel);
-            RegisterReadyUseKey();
-            RegisterListener<Listeners.OnTick>(TechPauseHudAntiFlashTick);
+            // RenderReadyPanel and every other per-tick handler run from the one OnTick /
+            // OnServerPostEntityThink pair in RegisterTickDispatch (Core/TickDispatch.cs).
+            // ForbidCoachBotControlTick is in both lists: the engine sets the flag during the
+            // observer's think, after OnTick, so a write there alone was overwritten before the
+            // snapshot and the coach could still take over a bot.
+            RegisterTickDispatch();
             RegisterSpectatorCoachListeners();
             RegisterCoachCommPatch();
-            RegisterListener<Listeners.OnTick>(ForbidCoachBotControlTick);
-            // Again after the entities thought: the engine sets the flag during the observer's think,
-            // after OnTick, so a write there alone was overwritten before the snapshot and the
-            // coach could still take over a bot.
-            RegisterListener<Listeners.OnServerPostEntityThink>(ForbidCoachBotControlTick);
             RegisterPauseNoticeFilter();
 
             // Hot load/reload while a ready phase is already up: run the panel render immediately on
@@ -911,23 +909,14 @@ namespace MatchZy
                 });
             }
 
-            // Practice interactive spawn markers: +use aimed at a .showspawns beam teleports
-            // to that spawn. Edge-triggered (fires once on Use press), gated on spawnMarkersActive.
-            RegisterListener<Listeners.OnPlayerButtonsChanged>(OnSpawnMarkerButtonHandler);
-
-            // Grenade library: +use aimed at a .shownades nade-beam teleports to that lineup.
-            // No-op unless .shownades is active (grenadeLibraryActive gate).
-            RegisterListener<Listeners.OnPlayerButtonsChanged>(OnNadeMarkerButtonHandler);
+            // The +use handlers (spawn markers of .showspawns, lineup marks of .shownades, the
+            // ready key, ...) run from the one button listener in RegisterTickDispatch.
 
             // Grenade library: the CheckTransmit listener that hides the marker a player stands on is
             // registered by .shownades and removed when the markers are hidden (SetNadeTransmitListener).
 
-            // Demo-arc sampler: samples traced grenades each tick. No-op unless .arc is on
-            // and a grenade is mid-flight.
-            RegisterListener<Listeners.OnTick>(TraceArcTick);
-
-            // Botjiggle: strafes practice bots side-to-side each tick. No-op unless .botjiggle is on.
-            RegisterListener<Listeners.OnTick>(OnBotJiggleTick);
+            // The demo-arc sampler (TraceArcTick, .arc) and botjiggle (OnBotJiggleTick) run from
+            // RegisterTickDispatch.
 
             // Practice extras: .botshoot tick, .showbotspawn USE handler, respawn hooks.
             RegisterPracticeExtras();
@@ -1431,24 +1420,34 @@ namespace MatchZy
 
             // Advanced stats: bomb plants/defuses and team flashes (not gated on the remote log URL,
             // unlike the scorebot handlers below, so the stats are complete either way).
+            // Each of these reads its event fields (native calls, and a string for Weapon) as
+            // arguments, so the live check comes first: these fire in warmup, knife and practice too.
             RegisterEventHandler<EventBombPlanted>((@event, info) =>
             {
+                if (!isMatchLive)
+                    return HookResult.Continue;
                 OnAdvancedStatsBombPlanted(@event.Userid);
                 return HookResult.Continue;
             });
             RegisterEventHandler<EventBombDefused>((@event, info) =>
             {
+                if (!isMatchLive)
+                    return HookResult.Continue;
                 OnAdvancedStatsBombDefused(@event.Userid);
                 return HookResult.Continue;
             });
             RegisterEventHandler<EventPlayerBlind>((@event, info) =>
             {
+                if (!isMatchLive)
+                    return HookResult.Continue;
                 OnAdvancedStatsPlayerBlind(@event.Userid, @event.Attacker, @event.BlindDuration);
                 return HookResult.Continue;
             });
             // Advanced stats: damage per round, HE and fire damage, grenades thrown.
             RegisterEventHandler<EventPlayerHurt>((@event, info) =>
             {
+                if (!isMatchLive)
+                    return HookResult.Continue;
                 try
                 {
                     OnAdvancedStatsPlayerHurt(@event.Userid, @event.Attacker, @event.Weapon ?? "", @event.DmgHealth, @event.Health);
@@ -1461,6 +1460,8 @@ namespace MatchZy
             });
             RegisterEventHandler<EventGrenadeThrown>((@event, info) =>
             {
+                if (!isMatchLive)
+                    return HookResult.Continue;
                 try
                 {
                     OnAdvancedStatsGrenadeThrown(@event.Userid, @event.Weapon ?? "");
@@ -1807,6 +1808,10 @@ namespace MatchZy
             RegisterEventHandler<EventPlayerHurt>(
                 (@event, info) =>
                 {
+                    // Plain warmup: neither branch below has anything to do.
+                    if (!matchStarted && !isPractice)
+                        return HookResult.Continue;
+
                     CCSPlayerController? attacker = @event.Attacker;
                     CCSPlayerController? victim = @event.Userid;
 
@@ -2038,6 +2043,12 @@ namespace MatchZy
                         HandleDryRunRestartRound(player, messageCommandArg);
                         return HookResult.Continue;
                     }
+                    // ".rr 15" is the dryrun form only; outside a dryrun it got no answer at all.
+                    if (cmdWord == ".rr" && messageCommandArg != "")
+                    {
+                        ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.prac.nodryrun"));
+                        return HookResult.Continue;
+                    }
 
                     if ((cmdWord == ".ffire" || cmdWord == ".friendlyfire") && messageCommandArg != "")
                     {
@@ -2078,10 +2089,10 @@ namespace MatchZy
                         HandleReadyRequiredCommand(player, messageCommandArg);
                     }
 
-                    // ".restore " with the space, so the argument-less aliases (.restorelast,
-                    // .restorecurrent, .rrestore) that already matched exactly above are not also
-                    // routed here and answered with "invalid value for restore command".
-                    if ((cmdWord == ".restore" && messageCommandArg != ""))
+                    // The whole word ".restore": the argument-less aliases (.restorelast,
+                    // .restorecurrent, .rrestore) are other words and matched exactly above. A bare
+                    // ".restore" comes here too and gets the usage line (it got no answer before).
+                    if (cmdWord == ".restore")
                     {
                         HandleRestoreCommand(player, messageCommandArg);
                     }

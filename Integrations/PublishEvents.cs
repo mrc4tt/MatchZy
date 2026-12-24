@@ -15,16 +15,37 @@ namespace MatchZy
         // reset (series_end, match_cancelled) must still reach that match's URL, not the next one's.
         public sealed record RemoteLogTarget(string Url, string HeaderKey, string HeaderValue, string AuthKey, string AuthValue);
 
-        public RemoteLogTarget CurrentRemoteLogTarget() => new(
-            matchConfig.RemoteLogURL, matchConfig.RemoteLogHeaderKey, matchConfig.RemoteLogHeaderValue,
-            matchConfig.RemoteLogAuthKey, matchConfig.RemoteLogAuthValue);
+        // One per published event (every hurt and kill with a URL set): the last one is handed
+        // out again while the five settings are unchanged. Game thread only.
+        private RemoteLogTarget? _lastRemoteLogTarget;
+
+        public RemoteLogTarget CurrentRemoteLogTarget()
+        {
+            var last = _lastRemoteLogTarget;
+            if (last != null
+                && ReferenceEquals(last.Url, matchConfig.RemoteLogURL) && ReferenceEquals(last.HeaderKey, matchConfig.RemoteLogHeaderKey)
+                && ReferenceEquals(last.HeaderValue, matchConfig.RemoteLogHeaderValue) && ReferenceEquals(last.AuthKey, matchConfig.RemoteLogAuthKey)
+                && ReferenceEquals(last.AuthValue, matchConfig.RemoteLogAuthValue))
+                return last;
+            return _lastRemoteLogTarget = new(
+                matchConfig.RemoteLogURL, matchConfig.RemoteLogHeaderKey, matchConfig.RemoteLogHeaderValue,
+                matchConfig.RemoteLogAuthKey, matchConfig.RemoteLogAuthValue);
+        }
 
         // Every event goes through ONE queue with ONE sender, so a receiver gets them in the order
         // they happened (each event used to be its own Task.Run, and round_end / map_result or
         // paused / unpaused could arrive swapped). Events are queued when they are created, which is
         // on the game thread for everything except the few that need a database or upload result
         // first (series_start, demo_upload_ended).
-        private sealed record QueuedEvent(MatchZyEvent Event, RemoteLogTarget Target, long MatchId, TaskCompletionSource Sent);
+        private sealed record QueuedEvent(MatchZyEvent Event, RemoteLogTarget Target, long MatchId, TaskCompletionSource Sent, long EnqueuedMs);
+
+        // A live event that waited this long is no use to a scorebot any more, and every one of
+        // them still sent holds back the match events queued behind it (round_end, map_result).
+        // A receiver that answers slowly but successfully never trips the failure backoff, so this
+        // is what keeps the wait for a match event bounded.
+        private const long MaxLiveEventAgeMs = 10_000;
+        private int _liveEventsDroppedStale;
+        private long _lastStaleDropLogMs;
 
         private readonly System.Threading.Channels.Channel<QueuedEvent> _eventQueue =
             System.Threading.Channels.Channel.CreateUnbounded<QueuedEvent>(new System.Threading.Channels.UnboundedChannelOptions { SingleReader = true });
@@ -62,7 +83,7 @@ namespace MatchZy
             }
             if (System.Threading.Interlocked.Exchange(ref _eventSenderStarted, 1) == 0)
                 Task.Run(RunEventSenderAsync);
-            if (_eventQueue.Writer.TryWrite(new QueuedEvent(@event, target, matchId, sent)))
+            if (_eventQueue.Writer.TryWrite(new QueuedEvent(@event, target, matchId, sent, Environment.TickCount64)))
                 System.Threading.Interlocked.Increment(ref _eventQueueDepth);
             else
                 sent.TrySetResult(); // queue closed (plugin unloading): drop
@@ -143,6 +164,18 @@ namespace MatchZy
                         {
                             _droppedLiveEvents++;
                             continue;
+                        }
+                        long nowMs = Environment.TickCount64;
+                        if (live && nowMs - item.EnqueuedMs > MaxLiveEventAgeMs)
+                        {
+                            _liveEventsDroppedStale++;
+                            continue;
+                        }
+                        if (_liveEventsDroppedStale > 0 && nowMs - _lastStaleDropLogMs > 30_000)
+                        {
+                            Log($"[SendEventAsync] Remote log is too slow: {_liveEventsDroppedStale} live event(s) dropped after waiting more than {MaxLiveEventAgeMs / 1000} s in the queue (match events are still sent).");
+                            _liveEventsDroppedStale = 0;
+                            _lastStaleDropLogMs = nowMs;
                         }
                         TimeSpan? timeout = live ? LiveEventTimeout
                             : item.Event is ServerLifecycleEvent ? LifecycleEventTimeout : null;

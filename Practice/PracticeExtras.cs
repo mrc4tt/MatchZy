@@ -12,23 +12,13 @@ namespace MatchZy
         // Called once from Load.
         private void RegisterPracticeExtras()
         {
-            RegisterListener<Listeners.OnTick>(OnBotCombatTick);
-            RegisterListener<Listeners.OnTick>(OnFinderTick);
-            RegisterListener<Listeners.OnTick>(OnPathReplayTick);
             RegisterNadeTutorial();
             RegisterNadeFollowCam();
-            RegisterListener<Listeners.OnServerPostEntityThink>(OnPathReplayPostThink);
-            RegisterListener<Listeners.OnTick>(OnRunBoostTick);
-            RegisterListener<Listeners.OnTick>(OnBotJumpTick);
-            RegisterListener<Listeners.OnServerPostEntityThink>(OnPracticeBuyZonePostThink);
-            RegisterListener<Listeners.OnPlayerButtonsChanged>(OnBotSpawnMarkerButtonHandler);
             RegisterEventHandler<EventPlayerDeath>(OnPracticeDeathPre, HookMode.Pre);
             RegisterEventHandler<EventPlayerSpawn>(OnPracticeSpawnPost);
             RegisterXray();
-            RegisterStrategyRecorder();
             RegisterUtilityExpire();
             RegisterPracticeSpray();
-            RegisterListener<Listeners.OnPlayerButtonsChanged>(OnSmokeTimerButtonHandler);
         }
 
         // E (+use) opens the buy menu on the client whenever the networked m_bInBuyZone is true, and

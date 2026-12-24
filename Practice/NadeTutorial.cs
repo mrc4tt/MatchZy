@@ -239,7 +239,7 @@ namespace MatchZy
                 }
                 float now = Server.CurrentTime;
                 var seen = new HashSet<ulong>();
-                foreach (var player in Utilities.GetPlayers())
+                foreach (var player in TickPlayers())
                 {
                     if (player == null || !player.IsValid || player.IsBot || player.IsHLTV)
                         continue;

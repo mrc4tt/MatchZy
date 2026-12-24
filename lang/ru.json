@@ -22,6 +22,7 @@
     "matchzy.pause.onlyadmincanunpause": "Матч поставлен на паузу {red}админом{default}, поэтому снять её может только админ.",
     "matchzy.pause.pausedbecauserestore": "Матч на паузе из-за восстановления раунда. Обе команды должны написать {green}.unpause{silver}, чтобы продолжить.",
     "matchzy.pause.techpausenotenabled": "Техническая пауза не включена.",
+    "matchzy.pause.spectator": "Вы не в команде, поэтому не можете поставить матч на паузу или снять с паузы.",
     "matchzy.pause.notechpauseleft": "У {green}{0}{silver} не осталось технических пауз!",
     "matchzy.pause.ispaused": "Матч поставлен на паузу!",
     "matchzy.pause.duringhalftime": "Эту команду нельзя использовать во время смены сторон.",

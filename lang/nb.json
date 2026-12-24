@@ -22,6 +22,7 @@
     "matchzy.pause.onlyadmincanunpause": "Kampen er pauset av en {red}admin{default}, så bare en admin kan fortsette den.",
     "matchzy.pause.pausedbecauserestore": "Kampen er pauset på grunn av en rundegjenoppretting. Begge lag må skrive {green}.unpause{silver} for å fortsette.",
     "matchzy.pause.techpausenotenabled": "Teknisk pause er ikke aktivert.",
+    "matchzy.pause.spectator": "Du er ikke på et lag og kan derfor ikke pause eller gjenoppta kampen.",
     "matchzy.pause.notechpauseleft": "{green}{0}{silver} har ingen tekniske pauser igjen!",
     "matchzy.pause.ispaused": "Kampen er pauset!",
     "matchzy.pause.duringhalftime": "Du kan ikke bruke denne kommandoen under pausen mellom omgangene.",

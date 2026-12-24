@@ -22,6 +22,7 @@
     "matchzy.pause.onlyadmincanunpause": "A partida foi pausada por um {red}admin{default}, então só um admin pode despausar.",
     "matchzy.pause.pausedbecauserestore": "A partida foi pausada por causa de um restore de round. Os dois times precisam digitar {green}.unpause{silver} para continuar.",
     "matchzy.pause.techpausenotenabled": "A pausa técnica não está ativada.",
+    "matchzy.pause.spectator": "Você não está em um time, então não pode pausar nem retomar a partida.",
     "matchzy.pause.notechpauseleft": "{green}{0}{silver} não tem mais pausas técnicas!",
     "matchzy.pause.ispaused": "A partida foi pausada!",
     "matchzy.pause.duringhalftime": "Você não pode usar este comando durante o intervalo.",

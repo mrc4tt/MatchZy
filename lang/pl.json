@@ -22,6 +22,7 @@
     "matchzy.pause.onlyadmincanunpause": "Mecz został zapauzowany przez {red}admina{default}, więc tylko admin może go wznowić.",
     "matchzy.pause.pausedbecauserestore": "Mecz został zapauzowany z powodu przywrócenia rundy. Obie drużyny muszą wpisać {green}.unpause{silver}, aby kontynuować.",
     "matchzy.pause.techpausenotenabled": "Pauza techniczna jest wyłączona.",
+    "matchzy.pause.spectator": "Nie jesteś w drużynie, więc nie możesz wstrzymać ani wznowić meczu.",
     "matchzy.pause.notechpauseleft": "{green}{0}{silver} nie mają już pauz technicznych!",
     "matchzy.pause.ispaused": "Mecz został zapauzowany!",
     "matchzy.pause.duringhalftime": "Nie możesz użyć tej komendy podczas przerwy między połowami.",

@@ -24,6 +24,7 @@ namespace MatchZy
         // Per player steamid: the beams of their shown path.
         private readonly Dictionary<ulong, List<CBeam>> _recDisplays = new();
         private Listeners.CheckTransmit? _recTransmitHandler;
+        private readonly List<(ulong Owner, CBeam Beam)> _recTransmitBeams = new();
 
         [ConsoleCommand("css_showrec", "Show or hide your recorded path on the map")]
         public void OnShowRecConsoleCommand(CCSPlayerController? player, CommandInfo? command)
@@ -144,20 +145,21 @@ namespace MatchZy
                 return;
             try
             {
+                // Resolved once per call, not once per recipient.
+                _recTransmitBeams.Clear();
+                foreach (var (owner, beams) in _recDisplays)
+                    foreach (var b in beams)
+                        if (b != null && b.IsValid)
+                            _recTransmitBeams.Add((owner, b));
                 foreach ((CCheckTransmitInfo info, CCSPlayerController? player) in infoList)
                 {
                     if (player == null || !player.IsValid)
                         continue;
                     ulong viewer = player.SteamID;
                     var transmit = info.TransmitEntities;
-                    foreach (var (owner, beams) in _recDisplays)
-                    {
-                        if (owner == viewer)
-                            continue;
-                        foreach (var b in beams)
-                            if (b != null && b.IsValid)
-                                transmit.Remove(b);
-                    }
+                    foreach (var (owner, b) in _recTransmitBeams)
+                        if (owner != viewer)
+                            transmit.Remove(b);
                 }
             }
             catch (Exception e)

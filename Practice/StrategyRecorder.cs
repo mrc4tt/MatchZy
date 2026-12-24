@@ -83,11 +83,7 @@ namespace MatchZy
         // Last right click per userid, for the double click stop.
         private readonly Dictionary<int, float> lastAttack2Press = new();
 
-        private void RegisterStrategyRecorder()
-        {
-            RegisterListener<Listeners.OnTick>(OnStratRecordTick);
-            RegisterListener<Listeners.OnPlayerButtonsChanged>(OnStopRecordButtons);
-        }
+        // OnStratRecordTick and OnStopRecordButtons run from RegisterTickDispatch.
 
         // Practice start and end (ResetPracticeExtras).
         private void ResetStrats()

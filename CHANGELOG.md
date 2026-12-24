@@ -2,6 +2,22 @@
 
 Based on [MatchZy](https://github.com/shobhit-pathak/MatchZy) by Shobhit Pathak, adapted for CS2 game-server hosting: remote log HTTP API, G5API compatibility, auto changelevel, advanced stats (HLTV 2.0 rating / KAST / clutch / opening duels), a coach system, a pause overhaul, and in-game admin and match-setup menus.
 
+# 1.0.36
+
+#### December 24, 2026
+
+- Less work per server tick and per event. The 18 per-tick listeners are one OnTick and one OnServerPostEntityThink listener. The advanced stats handlers for `player_hurt`, `player_blind`, `grenade_thrown`, `bomb_planted` and `bomb_defused` return before reading the event outside a live match, and the damage report handler does the same in plain warmup. With mode-3 coaches and `matchzy_spec_coach_hide_enemies` off, the transmit filter no longer builds the player list every tick. No coach set is built on `player_spawn` in a match without coaches.
+- Practice: handlers that ran in the same tick share one player list instead of one each. `.botshoot` looks for smoke grenades once a second instead of ten times (a smoke thrown less than a second before it blooms can be seen through for up to a second). `.showrec` checks its beams once per tick instead of once per player. Aiming at a landing mark runs one pick per pass instead of two. On a CounterStrikeSharp build without `CCSPlayerAnimationState`, `.botshoot` no longer throws once per bot per tick.
+- `.find`: the end of a search (the full-length check of every hit and the rating of the results) and the aim correction for the eye height on a lineup run a few milliseconds per tick, like the search itself. They used to run in one tick: 200 to 300 simulated throws, a freeze of the whole server at the end of every search. Results appear a moment later than before.
+- Lineups: the marks of `.shownades`, `.nextnade` / `.prevnade` and `.mynades` no longer read and parse `savednades.json` and `grenadelibrary.json` on every use; a parsed copy is kept until the file changes (also by hand or by a panel).
+- Remote log: a live event (damage, kill, grenade) that waited more than 10 seconds in the send queue is dropped, so a receiver that answers slowly no longer holds `round_end` and `map_result` back behind hundreds of old live events. The server log says how many were dropped.
+- Coaches: the dropped-bomb check (twice a second) walks the entity list once per pass instead of up to six times. With mode-3 coaches and `matchzy_spec_coach_hide_enemies` on, the C4 is tracked when it spawns instead of looked up ten times a second, and the coached side is read from the players twice a second instead of ten times.
+- The seven `+use` / button listeners are one. MySQL: the per-round player stats are written in one transaction, as on SQLite.
+- The restore menu keeps the label of each backup file (score, round, time) until the file changes, instead of reading and parsing up to 15 backup files every time it is opened.
+- Commands that gave no answer now say why: a bare `.restore` prints the usage line, `.rr <seconds>` outside a dryrun says no dryrun is running, `.tech` says when the match is not live or tech pauses are off (`matchzy_max_tech_pauses_allowed 0`), `.pause` / `.tech` / `.unpause` from a spectator (a mode-3 coach too) say that only players on a team can, and `.savenade` / `.delnade` / `.importnade` say so when `savednades.json` cannot be read.
+- Fixed: a player who disconnected with `.showrec` on left the path's beams on the map, hidden from everyone, until practice ended.
+- An event handler that throws on every event logs the first throw and then every 100th, not a stack trace per event.
+
 # 1.0.35
 
 #### December 22, 2026

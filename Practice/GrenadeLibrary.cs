@@ -752,9 +752,9 @@ namespace MatchZy
             try
             {
                 string path = Path.Join(Server.GameDirectory + "/csgo/cfg", MatchZyCfgRel("savednades.json"));
-                if (File.Exists(path))
+                var dict = ReadLineupFileShared(path); // read only below
+                if (dict != null)
                 {
-                    var dict = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, Dictionary<string, string>>>>(ReadSavedNadesJson(path));
                     var owners = new List<string> { "default" };
                     foreach (ulong steamId in steamIds)
                         if (!owners.Contains(steamId.ToString()))
@@ -769,8 +769,12 @@ namespace MatchZy
             // Global pack (grenadelibrary.json, keyed by map).
             try
             {
-                var pack = LoadGlobalPack();
-                if (pack.TryGetValue(map, out var slots))
+                // Read only here, so the shared copy; a pack that does not parse goes through
+                // LoadGlobalPack (backup copy, saves blocked) as before.
+                Dictionary<string, Dictionary<string, Dictionary<string, string>>>? pack = null;
+                try { pack = ReadLineupFileShared(GrenadeLibraryPath); }
+                catch (JsonException) { pack = LoadGlobalPack(); }
+                if (pack != null && pack.TryGetValue(map, out var slots))
                     AddLineupsFromSlots(slots, map, global: true, result);
             }
             catch (Exception e) { Log($"[GrenadeLibrary] global load: {e.Message}"); }
@@ -1061,7 +1065,7 @@ namespace MatchZy
                 Log($"[GrenadeLibrary] save refused: {GrenadeLibraryPath} failed to parse. Fix or remove it first.");
                 return false;
             }
-            WriteTextAtomic(GrenadeLibraryPath, JsonSerializer.Serialize(pack, new JsonSerializerOptions { WriteIndented = true }));
+            WriteTextAtomic(GrenadeLibraryPath, JsonSerializer.Serialize(pack, JsonIndented));
             return true;
         }
 
@@ -1208,7 +1212,7 @@ namespace MatchZy
                     ["Owner"] = player.PlayerName,
                     ["CopiedFrom"] = ownerLabel,
                 };
-                WriteTextAtomic(path, JsonSerializer.Serialize(dict, new JsonSerializerOptions { WriteIndented = true }));
+                WriteTextAtomic(path, JsonSerializer.Serialize(dict, JsonIndented));
                 ShowNadeMarksAfterSave(player);
                 ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.pm.lineupcopied", target, ownerLabel));
             }
@@ -1282,7 +1286,7 @@ namespace MatchZy
                     ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.gl.sharednone"));
                     return;
                 }
-                File.WriteAllText(path, JsonSerializer.Serialize(dict, new JsonSerializerOptions { WriteIndented = true }));
+                WriteTextAtomic(path, JsonSerializer.Serialize(dict, JsonIndented));
                 Log($"[GrenadeLibrary] sharenades: {moved} private lineup(s) moved to the shared group ({(allMaps ? "all maps" : map)}).");
                 RefreshNadeMarkersIfActive(player);
                 ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.gl.shared", moved));

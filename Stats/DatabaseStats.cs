@@ -1106,8 +1106,11 @@ namespace MatchZy
                 // SQLite commits (and syncs the file) once per statement outside a transaction: ten
                 // players were ten syncs a round, on the disk the demo and the round backup are
                 // written to. One transaction is one sync. A row that fails only undoes itself, the
-                // others still commit. MySQL keeps its per-row commits.
-                using IDbTransaction? tx = conn is SqliteConnection ? conn.BeginTransaction() : null;
+                // others still commit. MySQL gets the same: one commit a round instead of one per
+                // player. InnoDB undoes only the statement that failed, so the per-row catch and the
+                // ASCII-name retry below work as before; a deadlock undoes the rows written so far,
+                // and the next round's write (the totals are cumulative) puts them back.
+                using IDbTransaction? tx = conn.BeginTransaction();
 
                 foreach (var kvp in playerStatsDictionary)
                 {
@@ -1388,7 +1391,7 @@ namespace MatchZy
                 MySqlPort = 3306,
             };
 
-            string defaultConfigJson = JsonSerializer.Serialize(defaultConfig, new JsonSerializerOptions { WriteIndented = true });
+            string defaultConfigJson = JsonSerializer.Serialize(defaultConfig, MatchZy.JsonIndented);
             string? configDir = Path.GetDirectoryName(configFile);
             if (!string.IsNullOrEmpty(configDir) && !Directory.Exists(configDir))
             {

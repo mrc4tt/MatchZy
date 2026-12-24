@@ -46,8 +46,10 @@ namespace MatchZy
                     ClearSpotRings();
                 return;
             }
-            var seen = new HashSet<int>();
-            foreach (var player in Utilities.GetPlayers())
+            // Reused: 16 times a second for as long as the library is shown.
+            var seen = _spotRingSeen;
+            seen.Clear();
+            foreach (var player in TickPlayers())
             {
                 var pawn = player?.PlayerPawn?.Value;
                 if (player == null || !player.IsValid || player.IsBot || !player.PawnIsAlive || pawn == null || !pawn.IsValid || pawn.AbsOrigin == null)
@@ -56,7 +58,18 @@ namespace MatchZy
                 var origin = pawn.AbsOrigin;
                 NadeMarkerGroup? on = null;
                 if (grenadeLibraryActive && _nadeViewers.Contains(player.SteamID))
-                    on = activeNadeGroups.FirstOrDefault(g => LandingGroupShown(slot, g) && JtOnSpot(g, origin));
+                {
+                    // Plain loop: the lambda allocated a closure per viewer per pass.
+                    for (int gi = 0; gi < activeNadeGroups.Count; gi++)
+                    {
+                        var g = activeNadeGroups[gi];
+                        if (LandingGroupShown(slot, g) && JtOnSpot(g, origin))
+                        {
+                            on = g;
+                            break;
+                        }
+                    }
+                }
                 if (on == null && _jtPersonal.TryGetValue(player.SteamID, out var personal) && JtOnSpot(personal.Group, origin))
                     on = personal.Group;
                 if (on == null)
@@ -99,9 +112,20 @@ namespace MatchZy
                     }
                 }
             }
-            foreach (int slot in spotRingViews.Keys.Where(s => !seen.Contains(s)).ToList())
-                DropSpotRings(slot);
+            if (spotRingViews.Count > seen.Count)
+            {
+                var gone = _spotRingGone;
+                gone.Clear();
+                foreach (int slot in spotRingViews.Keys)
+                    if (!seen.Contains(slot))
+                        gone.Add(slot);
+                foreach (int slot in gone)
+                    DropSpotRings(slot);
+            }
         }
+
+        private readonly HashSet<int> _spotRingSeen = new();
+        private readonly List<int> _spotRingGone = new();
 
         // One ring: on the surface the lineup's aim meets (a little in front of it), turned to the
         // player, its size growing with the distance so it looks the same from the spot.
