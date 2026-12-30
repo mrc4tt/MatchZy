@@ -325,12 +325,26 @@ namespace MatchZy
         {
             if (everyoneIsAdmin.Value)
                 return true; // Everyone is treated as admin if matchzy_everyone_is_admin is true.
-            string[] updatedPermissions = permissions.Concat(new[] { "@css/root" }).ToArray();
-            RequiresPermissionsOr attr = new(updatedPermissions) { Command = command };
-            if (attr.CanExecuteCommand(player))
-                return true; // Admin exists in admins.json of CSSharp
             if (player == null)
                 return true; // Sent via server, hence should be treated as an admin.
+            // CounterStrikeSharp applies admin_overrides.json only to commands it permission-checks
+            // itself (attribute on the handler). MatchZy checks here instead, so apply an enabled
+            // entry the same way: its flags replace the ones the command asks for, and an entry
+            // with no flags opens the command to every player.
+            bool requireAll = false;
+            if (command != "" && AdminManager.CommandIsOverriden(command))
+            {
+                permissions = AdminManager.GetPermissionOverrides(command);
+                if (permissions.Length == 0)
+                    return true;
+                requireAll = AdminManager.GetCommandOverrideData(command)?.CheckType == "all";
+            }
+            BaseRequiresPermissions attr = requireAll
+                ? new RequiresPermissions(permissions)
+                : new RequiresPermissionsOr(permissions.Concat(new[] { "@css/root" }).ToArray());
+            attr.Command = command;
+            if (attr.CanExecuteCommand(player))
+                return true; // Admin exists in admins.json of CSSharp
             // MatchZy's admins.json lists SteamID64s only: every listed player is a full MatchZy admin.
             // The value is free text (e.g. the player's name) and is not read as flags; limited
             // admins belong in CounterStrikeSharp's own admin system, which is checked above.

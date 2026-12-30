@@ -2,7 +2,7 @@
 
 A short summary of each release. The [full changelog](changelog.md) has the details and background for every change.
 
-## 1.0.36 <small>December 24, 2026</small>
+## 1.0.36 <small>December 30, 2026</small>
 
 - **Changed:** Less work per server tick and per `player_hurt` / `player_blind` event, most of it outside live rounds and in practice mode.
 - **Changed:** `.botshoot` looks for smoke grenades once a second instead of ten times a second.
@@ -12,6 +12,8 @@ A short summary of each release. The [full changelog](changelog.md) has the deta
 - **Changed:** The restore menu no longer reads every backup file each time it is opened.
 - **Fixed:** `.find` froze the server for a moment at the end of every search; that work now runs a few milliseconds per tick.
 - **Fixed:** A player who disconnected with `.showrec` on left the path's beams on the map until practice ended.
+- **New:** CounterStrikeSharp's `admin_overrides.json` applies to MatchZy commands: an entry for `css_map` with empty `flags` lets every player use `.map`. See [Files and folders](reference/files.md#changing-who-can-use-a-command).
+- **Fixed:** A map name with capitals in a match config (`De_Ancient`) shut the server down on the map change.
 
 ## 1.0.35 <small>December 22, 2026</small>
 

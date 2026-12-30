@@ -228,8 +228,8 @@ namespace MatchZy
                             continue;
                         _localMapFiles = Directory.EnumerateFiles(mapsDir)
                             .Where(f => f.EndsWith(".vpk", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".bsp", StringComparison.OrdinalIgnoreCase))
-                            .Select(f => Path.GetFileNameWithoutExtension(f).ToLowerInvariant())
-                            .ToHashSet();
+                            .Select(f => Path.GetFileNameWithoutExtension(f))
+                            .ToHashSet(StringComparer.OrdinalIgnoreCase);
                         break;
                     }
                 }
@@ -238,7 +238,18 @@ namespace MatchZy
                     _localMapFiles = null;
                 }
             }
-            return _localMapFiles?.Contains(mapName.ToLowerInvariant());
+            return _localMapFiles?.Contains(mapName);
+        }
+
+        // The map file's own spelling for a name in any case ("De_Ancient" -> "de_ancient").
+        // IsMapValid and the file lookup ignore case, but the engine's changelevel does not: with
+        // the wrong case the load fails and the server shuts down
+        // (NETWORK_DISCONNECT_CREATE_SERVER_FAILED). Unknown names are returned as given.
+        private string CanonicalMapName(string mapName)
+        {
+            if (IsLocalMapFile(mapName) == true && _localMapFiles!.TryGetValue(mapName, out var onDisk))
+                return onDisk;
+            return mapName;
         }
 
         private bool IsKnownWorkshopMap(string mapName)
@@ -373,7 +384,7 @@ namespace MatchZy
             }
 
             if (IsStockMap(name))
-                return $"changelevel \"{name}\"";
+                return $"changelevel \"{CanonicalMapName(name)}\"";
 
             // Not in the install: on a workshop server it can only be a collection map.
             if (_workshopCollectionId != null)

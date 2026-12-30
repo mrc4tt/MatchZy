@@ -4,7 +4,7 @@ Based on [MatchZy](https://github.com/shobhit-pathak/MatchZy) by Shobhit Pathak,
 
 # 1.0.36
 
-#### December 24, 2026
+#### December 30, 2026
 
 - Less work per server tick and per event. The 18 per-tick listeners are one OnTick and one OnServerPostEntityThink listener. The advanced stats handlers for `player_hurt`, `player_blind`, `grenade_thrown`, `bomb_planted` and `bomb_defused` return before reading the event outside a live match, and the damage report handler does the same in plain warmup. With mode-3 coaches and `matchzy_spec_coach_hide_enemies` off, the transmit filter no longer builds the player list every tick. No coach set is built on `player_spawn` in a match without coaches.
 - Practice: handlers that ran in the same tick share one player list instead of one each. `.botshoot` looks for smoke grenades once a second instead of ten times (a smoke thrown less than a second before it blooms can be seen through for up to a second). `.showrec` checks its beams once per tick instead of once per player. Aiming at a landing mark runs one pick per pass instead of two. On a CounterStrikeSharp build without `CCSPlayerAnimationState`, `.botshoot` no longer throws once per bot per tick.
@@ -17,6 +17,8 @@ Based on [MatchZy](https://github.com/shobhit-pathak/MatchZy) by Shobhit Pathak,
 - Commands that gave no answer now say why: a bare `.restore` prints the usage line, `.rr <seconds>` outside a dryrun says no dryrun is running, `.tech` says when the match is not live or tech pauses are off (`matchzy_max_tech_pauses_allowed 0`), `.pause` / `.tech` / `.unpause` from a spectator (a mode-3 coach too) say that only players on a team can, and `.savenade` / `.delnade` / `.importnade` say so when `savednades.json` cannot be read.
 - Fixed: a player who disconnected with `.showrec` on left the path's beams on the map, hidden from everyone, until practice ended.
 - An event handler that throws on every event logs the first throw and then every 100th, not a stack trace per event.
+- CounterStrikeSharp's `admin_overrides.json` now applies to MatchZy commands. An enabled entry replaces the flags the command asks for (`check_type` `any` or `all`), and an entry with empty `flags` lets every player use the command, for example `css_map` for `.map`. MatchZy checks permissions itself, so entries for its commands had no effect before. Players in MatchZy's `admins.json` and `@css/root` keep access. Without an entry nothing changes.
+- Fixed: a map name with capitals in a match config, backup or `get5_loadmatch` map list (`De_Ancient`) passed validation, which ignores case, and was sent to `changelevel` as written. The engine cannot load it that way and the server shut down (`NETWORK_DISCONNECT_CREATE_SERVER_FAILED`). The map file's own spelling is used now. `.map` was not affected.
 
 # 1.0.35
 
